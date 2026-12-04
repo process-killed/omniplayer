@@ -18,6 +18,7 @@ import { createTorrentsPage } from '../ui/pages/torrents';
 import { createDownloadsPage } from '../ui/pages/downloads';
 import { createToolsPage } from '../ui/pages/tools';
 import { createSubtitleDoctorPage } from '../ui/pages/subtitleDoctor';
+import { createContactPage } from '../ui/pages/contact';
 import { createDevelopersPage } from '../ui/pages/developers';
 import { createPlaylistPage } from '../ui/pages/playlist';
 import { createHistoryPage } from '../ui/pages/history';
@@ -50,6 +51,7 @@ const NAV: NavItem[] = [
   { route: 'developers', label: 'For developers', iconName: 'code', group: 'main' },
   { route: 'diagnostics', label: 'Diagnostics', iconName: 'activity', group: 'system' },
   { route: 'settings', label: 'Settings', iconName: 'settings', group: 'system' },
+  { route: 'contact', label: 'Contact', iconName: 'message', group: 'system' },
   { route: 'about', label: 'About', iconName: 'info', group: 'system' },
 ];
 
@@ -64,6 +66,7 @@ const TITLES: Record<RouteName, string> = {
   downloads: 'Downloads',
   tools: 'Media tools',
   'subtitle-doctor': 'Subtitle Doctor',
+  contact: 'Contact',
   developers: 'For developers',
   playlist: 'Playlist',
   history: 'History',
@@ -426,6 +429,8 @@ export class App {
         return createToolsPage;
       case 'subtitle-doctor':
         return createSubtitleDoctorPage;
+      case 'contact':
+        return createContactPage;
       case 'developers':
         return createDevelopersPage;
       case 'playlist':

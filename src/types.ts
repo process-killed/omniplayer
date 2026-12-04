@@ -414,6 +414,7 @@ export type RouteName =
   | 'downloads'
   | 'tools'
   | 'subtitle-doctor'
+  | 'contact'
   | 'developers'
   | 'playlist'
   | 'history'

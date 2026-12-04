@@ -3727,3 +3727,112 @@ body.is-player-route {
     grid-column: 1 / -1;
   }
 }
+
+/* ------------------------------------------------------------ Contact page */
+
+.contact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.contact-card {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+  overflow: hidden;
+  transition: transform 200ms var(--ease-spring), border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.contact-card::after {
+  content: '';
+  position: absolute;
+  inset: auto -30% -60% -30%;
+  height: 140px;
+  background: radial-gradient(60% 60% at 50% 0%, var(--contact-accent, var(--accent)), transparent 70%);
+  opacity: 0.14;
+  pointer-events: none;
+}
+
+.contact-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--contact-accent, var(--accent));
+  box-shadow: var(--shadow-2);
+}
+
+.contact-card__icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: var(--contact-accent, var(--accent));
+  background: color-mix(in srgb, var(--contact-accent, var(--accent)) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--contact-accent, var(--accent)) 34%, transparent);
+}
+
+.contact-card__body {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.contact-card__body b {
+  font-size: 15px;
+}
+
+.contact-card__sub {
+  font: 12px var(--font-mono);
+  color: var(--contact-accent, var(--accent));
+}
+
+.contact-card__desc {
+  font-size: 12.5px;
+  color: var(--txt-3);
+  line-height: 1.5;
+}
+
+.contact-card__go {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--txt-2);
+}
+
+.contact-card:hover .contact-card__go {
+  color: var(--contact-accent, var(--accent));
+}
+
+/* The permanent opt-out on the join toast. */
+.toast__dismiss {
+  margin-left: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--txt-3);
+  font: inherit;
+  font-size: 11.5px;
+  text-decoration: underline;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.toast__dismiss:hover {
+  opacity: 1;
+  color: var(--txt);
+}
+
+@media (max-width: 520px) {
+  .contact-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

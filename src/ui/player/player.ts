@@ -2425,7 +2425,13 @@ class PlayerPage implements PageInstance, PlayerApi {
 
   /* --------------------------------------------------------------- system */
 
+  private fullscreenPending = false;
+
   private async toggleFullscreen(): Promise<void> {
+    // A double click used to fire two requests; the second rejects and leaves
+    // the orientation lock half-applied.
+    if (this.fullscreenPending) return;
+    this.fullscreenPending = true;
     try {
       if (document.fullscreenElement) {
         await document.exitFullscreen();
@@ -2435,6 +2441,8 @@ class PlayerPage implements PageInstance, PlayerApi {
       }
     } catch {
       toast('Fullscreen was blocked by the browser.', 'warn');
+    } finally {
+      this.fullscreenPending = false;
     }
   }
 

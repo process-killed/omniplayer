@@ -97,6 +97,12 @@ async function bootstrap(): Promise<void> {
     log.error('window error', event.error ?? event.message);
   });
 
+  // A single, dismissible invitation to join the channel. It never appears in an
+  // embed, and dismissing it for good is one click.
+  void import('./app/socialNudge').then((nudge) =>
+    nudge.maybeShowSocialNudge({ isEmbed: window.location.hash.startsWith('#/embed') }),
+  );
+
   // The PWA manager owns service-worker registration and update prompts.
   document.documentElement.classList.toggle('is-standalone', window.matchMedia('(display-mode: standalone)').matches);
 }
