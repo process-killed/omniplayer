@@ -6,6 +6,7 @@
   "scope": "./",
   "display": "standalone",
   "display_override": [
+    "window-controls-overlay",
     "standalone",
     "minimal-ui",
     "fullscreen"
@@ -209,5 +210,6 @@
   "edge_side_panel": {
     "preferred_width": 480
   },
-  "id": "./"
+  "id": "./",
+  "handle_links": "preferred"
 }

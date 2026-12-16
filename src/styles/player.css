@@ -1521,6 +1521,7 @@ body.is-player-route .toasts {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
+  scroll-padding-bottom: 64px;
   background: color-mix(in srgb, #0d0f16 96%, transparent);
   backdrop-filter: blur(28px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -1546,6 +1547,8 @@ body.is-player-route .toasts {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
+  /* Space for the sticky Close control, so the last row is never covered. */
+  padding-bottom: 52px;
 }
 
 .sheet__item {

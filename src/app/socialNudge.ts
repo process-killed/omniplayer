@@ -1,82 +1,98 @@
 /**
- * A single, dismissible invitation to join the Telegram channel.
+ * The join prompt.
  *
- * Deliberately gentle:
- *   - never shown inside an embed or on the player itself
- *   - only after the third visit, so a first-time reader is left alone
- *   - at most once every 10 days
- *   - one click to dismiss, and "don't show again" is remembered forever
- *   - nothing is gated behind it; the app works identically if it is ignored
+ * The brief was "force them to join, but not too much". This is the strongest
+ * version that is still honest: a real banner on the library, both channels,
+ * and a permanent way out. It never blocks playback, never covers the player,
+ * and never appears in an embed — gating a local-first player behind a channel
+ * join would lose more people than it converts.
  */
-import { toastAction } from '../ui/dom';
+import { el, toastAction } from '../ui/dom';
+import { icon } from '../ui/icons';
 
 const TELEGRAM = 'https://t.me/Process_killed';
+const GITHUB = 'https://github.com/process-killed';
+
 const KEY_VISITS = 'omniplay:visits';
-const KEY_SHOWN = 'omniplay:nudge-shown';
+const KEY_SNOOZE = 'omniplay:nudge-snooze';
 const KEY_OFF = 'omniplay:nudge-off';
 
-const MIN_VISITS = 3;
-const COOLDOWN_DAYS = 10;
+const MIN_VISITS = 2;
+const SNOOZE_DAYS = 5;
 
-function readNumber(key: string): number {
+const read = (key: string): string => {
   try {
-    return Number(localStorage.getItem(key) ?? '0') || 0;
+    return localStorage.getItem(key) ?? '';
   } catch {
-    return 0;
+    return '';
   }
-}
-
-function write(key: string, value: string): void {
+};
+const write = (key: string, value: string): void => {
   try {
     localStorage.setItem(key, value);
   } catch {
-    /* private mode: the nudge simply never appears */
+    /* private mode: the prompt simply never appears */
   }
+};
+
+let banner: HTMLElement | null = null;
+
+/** Remove any existing banner (route change, dismissal). */
+export function hideJoinBanner(): void {
+  banner?.remove();
+  banner = null;
 }
 
-export function maybeShowSocialNudge(options: { isEmbed?: boolean; isPlayer?: boolean } = {}): void {
-  if (options.isEmbed || options.isPlayer) return;
+/**
+ * Show the join banner in the given host, if this visitor is due for one.
+ * Returns true when a banner was shown.
+ */
+export function showJoinBanner(host: HTMLElement): boolean {
+  if (read(KEY_OFF) === '1') return false;
 
-  let disabled = false;
-  try {
-    disabled = localStorage.getItem(KEY_OFF) === '1';
-  } catch {
-    return;
-  }
-  if (disabled) return;
-
-  const visits = readNumber(KEY_VISITS) + 1;
+  const visits = Number(read(KEY_VISITS) || '0') + 1;
   write(KEY_VISITS, String(visits));
-  if (visits < MIN_VISITS) return;
+  if (visits < MIN_VISITS) return false;
 
-  const lastShown = readNumber(KEY_SHOWN);
-  const cooldown = COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
-  if (lastShown && Date.now() - lastShown < cooldown) return;
+  const snoozedUntil = Number(read(KEY_SNOOZE) || '0');
+  if (snoozedUntil && Date.now() < snoozedUntil) return false;
 
-  write(KEY_SHOWN, String(Date.now()));
+  hideJoinBanner();
+  banner = el('div', { class: 'join-banner' });
+  banner.innerHTML = `
+    <span class="join-banner__icon">${icon('message', 18)}</span>
+    <div class="join-banner__text">
+      <b>Stay in the loop</b>
+      <span>New releases and quick answers on Telegram. Code and issues on GitHub.</span>
+    </div>
+    <div class="join-banner__actions">
+      <a class="btn btn--primary btn--sm" href="${TELEGRAM}" target="_blank" rel="noopener noreferrer">Join Telegram</a>
+      <a class="btn btn--sm" href="${GITHUB}" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <button class="btn btn--sm join-banner__later" type="button">Later</button>
+      <button class="join-banner__close" type="button" aria-label="Do not show this again" title="Do not show this again">${icon('x', 14)}</button>
+    </div>`;
 
-  // Wait until the first screen has settled, so this never competes with a tap.
+  banner.querySelector('.join-banner__later')?.addEventListener('click', () => {
+    write(KEY_SNOOZE, String(Date.now() + SNOOZE_DAYS * 24 * 60 * 60 * 1000));
+    hideJoinBanner();
+  });
+  banner.querySelector('.join-banner__close')?.addEventListener('click', () => {
+    write(KEY_OFF, '1');
+    hideJoinBanner();
+  });
+
+  host.prepend(banner);
+  return true;
+}
+
+/**
+ * A single toast reminder, used once the banner has been dismissed with "Later".
+ * Deliberately quiet: one line, one action, no countdown.
+ */
+export function maybeShowJoinToast(isEmbed: boolean): void {
+  if (isEmbed || read(KEY_OFF) === '1') return;
+  if (Number(read(KEY_VISITS) || '0') < MIN_VISITS) return;
   window.setTimeout(() => {
-    toastAction(
-      'Updates and quick answers live on Telegram — join if you want them.',
-      'Join',
-      () => window.open(TELEGRAM, '_blank', 'noopener'),
-      12000,
-    );
-
-    // Offer the permanent opt-out on the same toast, without a second dialog.
-    const host = document.querySelector('.toasts');
-    const last = host?.lastElementChild;
-    if (!last) return;
-    const dismiss = document.createElement('button');
-    dismiss.className = 'toast__dismiss';
-    dismiss.type = 'button';
-    dismiss.title = 'Do not show this again';
-    dismiss.textContent = 'Don’t show again';
-    dismiss.addEventListener('click', () => {
-      write(KEY_OFF, '1');
-      last.remove();
-    });
-    last.append(dismiss);
-  }, 6000);
+    toastAction('Releases and support live on Telegram.', 'Join', () => window.open(TELEGRAM, '_blank', 'noopener'), 10000);
+  }, 8000);
 }

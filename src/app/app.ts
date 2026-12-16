@@ -394,6 +394,11 @@ export class App {
     this.shell.classList.remove('is-player');
     document.body.classList.remove('is-player-route', 'is-embed-route');
 
+    void import('./socialNudge').then((nudge) => {
+      if (route === 'home') return;
+      nudge.hideJoinBanner();
+    });
+
     const factory = this.factoryFor(route);
 
     // Paint the click first, then build. Constructing a settings or library page
@@ -410,6 +415,9 @@ export class App {
       this.page = page;
       page.onShow?.();
       this.syncInstallPill();
+      if (route === 'home') {
+        void import('./socialNudge').then((nudge) => nudge.showJoinBanner(this.pageHost));
+      }
     })();
   }
 

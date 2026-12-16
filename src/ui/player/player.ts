@@ -720,6 +720,12 @@ class PlayerPage implements PageInstance, PlayerApi {
     let frame = 0;
     const tick = () => {
       if (this.destroyed) return;
+      // A hidden tab does not need a UI loop; requestAnimationFrame is already
+      // throttled by the browser, but the work inside it is not free.
+      if (document.hidden) {
+        this.rafId = requestAnimationFrame(tick);
+        return;
+      }
       this.rafId = requestAnimationFrame(tick);
       frame += 1;
       const duration = this.pm.duration;

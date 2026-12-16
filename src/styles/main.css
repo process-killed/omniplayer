@@ -1325,6 +1325,21 @@ textarea.input {
   max-height: min(70vh, 520px);
   overflow-y: auto;
   overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-block: 10px;
+  /* Room for the last item's hover lift and focus ring, which were being
+     clipped by the rounded edge. */
+  padding-block: 8px 12px;
+  scrollbar-width: none;
+}
+
+.popover::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.popover .menu-item {
+  scroll-margin-block: 6px;
 }
 
 @keyframes pop-in {
@@ -3834,5 +3849,197 @@ body.is-player-route {
 @media (max-width: 520px) {
   .contact-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ============================================================================
+   Hover glow
+
+   A border that lights up where the pointer is, on surfaces that are actually
+   interactive. Deliberately NOT applied to menus, sheets or popovers — a glow
+   behind a list of actions fights the hover state of the items themselves.
+   ========================================================================= */
+
+.card,
+.media-row,
+.contact-card,
+.tools-preset,
+.sd-issue,
+.setting-row {
+  position: relative;
+  isolation: isolate;
+}
+
+.card::after,
+.media-row::after,
+.contact-card::after,
+.tools-preset::after,
+.sd-issue::after,
+.setting-row::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 260ms var(--ease);
+  background:
+    radial-gradient(
+      220px circle at var(--glow-x, 50%) var(--glow-y, 50%),
+      color-mix(in srgb, var(--accent) 55%, transparent),
+      transparent 70%
+    );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  padding: 1px;
+  z-index: 1;
+}
+
+.card:hover::after,
+.media-row:hover::after,
+.contact-card:hover::after,
+.tools-preset:hover::after,
+.sd-issue:hover::after,
+.setting-row:hover::after {
+  opacity: 1;
+}
+
+/* Contact cards already paint their own accent glow; keep that one authoritative. */
+.contact-card::after {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card::after,
+  .media-row::after,
+  .tools-preset::after,
+  .sd-issue::after,
+  .setting-row::after {
+    transition-duration: 0.01ms;
+  }
+}
+
+/* Desktop PWA in window-controls-overlay mode: keep the title bar clear. */
+@media (display-mode: window-controls-overlay) {
+  .topbar {
+    padding-top: 6px;
+    -webkit-app-region: drag;
+  }
+
+  .topbar button,
+  .topbar a,
+  .topbar input {
+    -webkit-app-region: no-drag;
+  }
+
+  .titlebar-area {
+    position: fixed;
+    top: 0;
+    left: env(titlebar-area-x, 0);
+    width: env(titlebar-area-width, 100%);
+    height: env(titlebar-area-height, 0);
+    -webkit-app-region: drag;
+    z-index: 1;
+  }
+}
+
+/* ------------------------------------------------------------- join banner */
+
+.join-banner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line));
+  background:
+    linear-gradient(120deg, color-mix(in srgb, var(--accent) 12%, transparent), transparent 55%),
+    var(--surface);
+  box-shadow: var(--shadow-1);
+  animation: join-in 320ms var(--ease-spring);
+}
+
+@keyframes join-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.join-banner__icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.join-banner__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.join-banner__text b {
+  font-size: 13.5px;
+}
+
+.join-banner__text span {
+  font-size: 12.5px;
+  color: var(--txt-3);
+  overflow-wrap: anywhere;
+}
+
+.join-banner__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.join-banner__close {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--txt-3);
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.join-banner__close:hover {
+  background: var(--surface-2);
+  color: var(--txt);
+}
+
+@media (max-width: 720px) {
+  .join-banner {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .join-banner__actions {
+    grid-column: 1 / -1;
+  }
+
+  .join-banner__close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+  }
+
+  .join-banner {
+    position: relative;
+    padding-right: 44px;
   }
 }

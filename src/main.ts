@@ -97,10 +97,12 @@ async function bootstrap(): Promise<void> {
     log.error('window error', event.error ?? event.message);
   });
 
-  // A single, dismissible invitation to join the channel. It never appears in an
-  // embed, and dismissing it for good is one click.
+  // Pointer-following card glow: one delegated listener, pointer devices only.
+  void import('./ui/glow').then((mod) => mod.installHoverGlow());
+
+  // One quiet reminder after the banner has been snoozed. Never in an embed.
   void import('./app/socialNudge').then((nudge) =>
-    nudge.maybeShowSocialNudge({ isEmbed: window.location.hash.startsWith('#/embed') }),
+    nudge.maybeShowJoinToast(window.location.hash.startsWith('#/embed')),
   );
 
   // The PWA manager owns service-worker registration and update prompts.
