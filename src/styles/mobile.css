@@ -28,6 +28,14 @@
     left: 0;
     width: min(86vw, 300px);
     height: 100dvh;
+    /* The drawer scrolls itself. Without this the swipe chained to the page
+       behind it, which moved while the menu stayed still. */
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    scrollbar-width: none;
+    padding-bottom: calc(18px + var(--safe-b));
     transform: translateX(-102%);
     transition: transform 280ms var(--ease);
     box-shadow: var(--shadow-3);
@@ -38,6 +46,11 @@
 
   .sidebar.is-open {
     transform: none;
+  }
+
+  .sidebar::-webkit-scrollbar {
+    width: 0;
+    height: 0;
   }
 
   .sidebar-scrim {
@@ -271,5 +284,26 @@
   body {
     background: #fff;
     color: #000;
+  }
+}
+
+/* While the drawer is open the page behind must not scroll at all — that is the
+   "second layer moves" bug, and locking it is the only reliable fix on iOS. */
+body.is-drawer-open,
+html.is-drawer-open {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body.is-drawer-open .sidebar {
+  touch-action: pan-y;
+}
+
+/* Desktop never shows the drawer, so never leave the lock behind. */
+@media (min-width: 901px) {
+  body.is-drawer-open,
+  html.is-drawer-open {
+    overflow: auto;
+    overscroll-behavior: auto;
   }
 }
