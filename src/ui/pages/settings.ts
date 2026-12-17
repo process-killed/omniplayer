@@ -215,6 +215,27 @@ export function createSettingsPage(ctx: PageContext): PageInstance {
         // A real checklist: every installability requirement, tested from the page.
         const checkHost = el('div', { class: 'install-check__list', text: 'Run the check to see which requirement is missing.' });
         const checkButton = el('button', { class: 'btn btn--sm', type: 'button', text: 'Run check' });
+
+        // A worker that failed to parse in an earlier build stays broken until it
+        // is removed. Re-registering is the fix, and the user cannot do it from
+        // the UI otherwise.
+        const repairButton = el('button', { class: 'btn btn--sm', type: 'button', text: 'Repair worker' });
+        repairButton.addEventListener('click', async () => {
+          repairButton.disabled = true;
+          repairButton.textContent = 'Repairing…';
+          const ok = await pwa.repairServiceWorker();
+          repairButton.textContent = ok ? 'Repaired' : 'Repair failed';
+          toast(
+            ok
+              ? 'Service worker re-registered. Reload the page, then install again.'
+              : `Could not re-register the worker${pwa.registrationFailure ? `: ${pwa.registrationFailure}` : '.'}`,
+            ok ? 'ok' : 'warn',
+          );
+          window.setTimeout(() => {
+            repairButton.disabled = false;
+            repairButton.textContent = 'Repair worker';
+          }, 2500);
+        });
         checkButton.addEventListener('click', async () => {
           checkButton.disabled = true;
           checkHost.innerHTML = '<span class="muted">Checking…</span>';
@@ -287,7 +308,7 @@ export function createSettingsPage(ctx: PageContext): PageInstance {
             el('div', { class: 'install-check' }, [
               el('div', { class: 'row', style: { justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } }, [
                 el('b', { text: 'Why can’t I install it?' }),
-                checkButton,
+                el('div', { class: 'row', style: { gap: '6px' } }, [repairButton, checkButton]),
               ]),
               checkHost,
             ]),

@@ -175,6 +175,28 @@ body.is-player-route .mobile-tabbar {
   border-right: 1px solid var(--line);
   background: linear-gradient(180deg, var(--bg-2), var(--bg));
   z-index: 20;
+  /* Short laptop screens cannot fit the whole nav: make the column scroll. */
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;          /* Firefox */
+  -ms-overflow-style: none;       /* legacy Edge */
+}
+
+.sidebar::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+/* The brand block and the nav itself must not be squashed by the flex column. */
+.sidebar > * {
+  flex: 0 0 auto;
+}
+
+.sidebar .nav {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .brand {

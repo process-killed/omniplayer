@@ -18,6 +18,7 @@ interface PwaEvents {
 class PwaManager extends Emitter<PwaEvents> {
   private stateValue: PwaState = 'unsupported';
   private registration: ServiceWorkerRegistration | null = null;
+  private registrationError: string | null = null;
   private updateReady = false;
   private reloading = false;
   private started = false;
@@ -125,7 +126,33 @@ class PwaManager extends Emitter<PwaEvents> {
         if (document.visibilityState === 'visible') void registration.update().catch(() => undefined);
       });
     } catch (error) {
+      this.registrationError = error instanceof Error ? error.message : String(error);
       log.warn('service worker registration failed', error);
+    }
+  }
+
+  /** Why the worker failed to register, if it did. */
+  get registrationFailure(): string | null {
+    return this.registrationError;
+  }
+
+  /**
+   * Unregister every worker and register again.
+   *
+   * A worker that failed to parse (a syntax error in a previous build) stays
+   * "broken" in the browser until it is removed — and while it is broken, the
+   * install prompt never appears even though "Create shortcut" still works.
+   */
+  async repairServiceWorker(): Promise<boolean> {
+    try {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map((registration) => registration.unregister()));
+      this.registrationError = null;
+      await this.registerServiceWorker();
+      return !this.registrationError;
+    } catch (error) {
+      this.registrationError = error instanceof Error ? error.message : String(error);
+      return false;
     }
   }
 

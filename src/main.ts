@@ -99,6 +99,15 @@ async function bootstrap(): Promise<void> {
     log.error('window error', event.error ?? event.message);
   });
 
+  // A worker that failed to register blocks installation silently. Say it out
+  // loud once, instead of leaving a dead Install button.
+  void import('./app/pwa').then(async ({ pwa }) => {
+    await new Promise((resolve) => window.setTimeout(resolve, 2500));
+    if (!pwa.registrationFailure) return;
+    const { toast } = await import('./ui/dom');
+    toast('Offline mode is off: the service worker failed to register. Settings → App & install → Repair worker.', 'warn', 9000);
+  });
+
   // Pointer-following card glow: one delegated listener, pointer devices only.
   void import('./ui/glow').then((mod) => mod.installHoverGlow());
 

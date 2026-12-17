@@ -60,6 +60,10 @@ export async function runPwaCheck(): Promise<CheckLine[]> {
 
   // Service worker: the install criteria require one with a fetch handler.
   let swLine: CheckLine = { label: 'Service worker is active', ok: false, detail: 'Not registered' };
+  // A worker that failed to parse is the classic cause of "install never appears
+  // but Create shortcut still works", so surface the reason.
+  const { pwa } = await import('./pwa');
+  const failure = pwa.registrationFailure;
   if ('serviceWorker' in navigator) {
     try {
       const registration = await navigator.serviceWorker.getRegistration();
@@ -67,7 +71,13 @@ export async function runPwaCheck(): Promise<CheckLine[]> {
       swLine = {
         label: 'Service worker is active',
         ok: !!active,
-        detail: active ? `scope ${registration?.scope ?? '/'}` : registration ? 'registered but not active yet' : 'not registered',
+        detail: active
+          ? `scope ${registration?.scope ?? '/'}`
+          : failure
+            ? `failed: ${failure}`
+            : registration
+              ? 'registered but not active yet — reload once'
+              : 'not registered',
       };
     } catch {
       swLine = { label: 'Service worker is active', ok: false, detail: 'getRegistration() failed' };
