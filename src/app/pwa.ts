@@ -134,6 +134,29 @@ class PwaManager extends Emitter<PwaEvents> {
     }
   }
 
+  /**
+   * Clear the service worker and every cache, then reload.
+   *
+   * An installed app that shows a stale or missing icon is almost always reading
+   * a cached manifest or icon from a previous build. Nothing short of clearing
+   * the caches fixes that.
+   */
+  async clearCachesAndReload(): Promise<void> {
+    try {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map((registration) => registration.unregister()));
+    } catch {
+      /* ignore */
+    }
+    try {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((key) => caches.delete(key)));
+    } catch {
+      /* ignore */
+    }
+    window.location.reload();
+  }
+
   /** Why the worker failed to register, if it did. */
   get registrationFailure(): string | null {
     return this.registrationError;

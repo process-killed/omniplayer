@@ -219,6 +219,12 @@ export function createSettingsPage(ctx: PageContext): PageInstance {
         // A worker that failed to parse in an earlier build stays broken until it
         // is removed. Re-registering is the fix, and the user cannot do it from
         // the UI otherwise.
+        const clearButton = el('button', { class: 'btn btn--sm', type: 'button', text: 'Clear cache & reload' });
+        clearButton.addEventListener('click', () => {
+          toast('Clearing caches and reloading…', 'info');
+          void pwa.clearCachesAndReload();
+        });
+
         const repairButton = el('button', { class: 'btn btn--sm', type: 'button', text: 'Repair worker' });
         repairButton.addEventListener('click', async () => {
           repairButton.disabled = true;
@@ -308,7 +314,7 @@ export function createSettingsPage(ctx: PageContext): PageInstance {
             el('div', { class: 'install-check' }, [
               el('div', { class: 'row', style: { justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } }, [
                 el('b', { text: 'Why can’t I install it?' }),
-                el('div', { class: 'row', style: { gap: '6px' } }, [repairButton, checkButton]),
+                el('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, [clearButton, repairButton, checkButton]),
               ]),
               checkHost,
             ]),

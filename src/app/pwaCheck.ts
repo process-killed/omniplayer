@@ -40,13 +40,42 @@ export async function runPwaCheck(): Promise<CheckLine[]> {
     lines.push({ label: 'Manifest is reachable', ok: false, detail: 'Could not fetch manifest.webmanifest' });
   }
 
-  const icons = (manifest?.icons as Array<{ sizes?: string; src?: string }> | undefined) ?? [];
+  const icons = (manifest?.icons as Array<{ sizes?: string; src?: string; type?: string }> | undefined) ?? [];
   const hasLarge = icons.some((icon) => (icon.sizes ?? '').includes('512') || (icon.sizes ?? '').includes('any'));
   const has192 = icons.some((icon) => (icon.sizes ?? '').includes('192'));
   lines.push({
     label: 'Icons at 192 px and 512 px',
     ok: has192 && hasLarge,
     detail: `${icons.length} declared${has192 ? '' : ' · 192 missing'}${hasLarge ? '' : ' · 512 missing'}`,
+  });
+
+  // Declaring an icon is not the same as the browser being able to load it —
+  // a broken or missing file is why the install dialog shows a letter instead.
+  const iconResults = await Promise.all(
+    icons.map(async (icon) => {
+      const src = icon.src ?? '';
+      if (!src || src.startsWith('data:')) return { src, ok: true, detail: 'inline' };
+      try {
+        const response = await fetch(src, { cache: 'no-store' });
+        if (!response.ok) return { src, ok: false, detail: `HTTP ${response.status}` };
+        const type = response.headers.get('content-type') ?? '';
+        const blob = await response.blob();
+        if (!type.startsWith('image/') || blob.size < 200) {
+          return { src, ok: false, detail: `${type || 'no type'} · ${blob.size} bytes` };
+        }
+        return { src, ok: true, detail: `${type} · ${(blob.size / 1024).toFixed(1)} kB` };
+      } catch {
+        return { src, ok: false, detail: 'could not fetch' };
+      }
+    }),
+  );
+  const brokenIcons = iconResults.filter((entry) => !entry.ok);
+  lines.push({
+    label: 'Every icon file loads',
+    ok: brokenIcons.length === 0,
+    detail: brokenIcons.length
+      ? brokenIcons.map((entry) => `${entry.src} → ${entry.detail}`).join(' · ')
+      : `${iconResults.length} files fetched successfully`,
   });
 
   if (manifest) {
