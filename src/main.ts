@@ -1,3 +1,5 @@
+// Side-effect import: captures `beforeinstallprompt` before any await below.
+import './app/installPrompt';
 import './styles/main.css';
 import './styles/themes.css';
 import './styles/player.css';

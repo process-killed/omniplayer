@@ -4043,3 +4043,61 @@ body.is-player-route {
     padding-right: 44px;
   }
 }
+
+/* ------------------------------------------------------- PWA install check */
+
+.install-check {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.install-check__list {
+  display: grid;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--txt-3);
+}
+
+.install-check__row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 2px 8px;
+  align-items: start;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.install-check__row.is-ok {
+  border-left: 3px solid #34d399;
+}
+
+.install-check__row.is-bad {
+  border-left: 3px solid #f87171;
+}
+
+.install-check__row b {
+  font-size: 12.5px;
+  color: var(--txt);
+}
+
+.install-check__row em {
+  grid-column: 2;
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--txt-3);
+  overflow-wrap: anywhere;
+}
+
+.install-check__hint {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  font-size: 12.5px;
+  color: var(--txt-2);
+}

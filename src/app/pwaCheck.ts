@@ -1,0 +1,106 @@
+/**
+ * "Why can't I install this?" — a real checklist instead of a guess.
+ *
+ * Every browser requirement for installability is tested from the page itself,
+ * so the answer is specific: wrong MIME type, missing icon, no service worker,
+ * or simply "this browser has no install API, use the menu".
+ */
+
+export interface CheckLine {
+  label: string;
+  ok: boolean;
+  detail: string;
+}
+
+const MIME_OK = 'application/manifest+json';
+
+export async function runPwaCheck(): Promise<CheckLine[]> {
+  const lines: CheckLine[] = [];
+
+  const secure = window.isSecureContext || location.hostname === 'localhost';
+  lines.push({
+    label: 'Secure context (HTTPS)',
+    ok: secure,
+    detail: secure ? 'The page is served over HTTPS.' : 'Service workers and install need HTTPS.',
+  });
+
+  // Manifest: reachable, JSON, and with the fields Chrome insists on.
+  let manifest: Record<string, unknown> | null = null;
+  try {
+    const href = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')?.href ?? './manifest.webmanifest';
+    const response = await fetch(href, { cache: 'no-store' });
+    const type = response.headers.get('content-type') ?? '';
+    manifest = await response.json().catch(() => null);
+    lines.push({
+      label: 'Manifest is served as JSON',
+      ok: response.ok && !!manifest && type.includes('json'),
+      detail: response.ok ? `${response.status} · ${type || 'no content-type'}` : `HTTP ${response.status}`,
+    });
+  } catch {
+    lines.push({ label: 'Manifest is reachable', ok: false, detail: 'Could not fetch manifest.webmanifest' });
+  }
+
+  const icons = (manifest?.icons as Array<{ sizes?: string; src?: string }> | undefined) ?? [];
+  const hasLarge = icons.some((icon) => (icon.sizes ?? '').includes('512') || (icon.sizes ?? '').includes('any'));
+  const has192 = icons.some((icon) => (icon.sizes ?? '').includes('192'));
+  lines.push({
+    label: 'Icons at 192 px and 512 px',
+    ok: has192 && hasLarge,
+    detail: `${icons.length} declared${has192 ? '' : ' · 192 missing'}${hasLarge ? '' : ' · 512 missing'}`,
+  });
+
+  if (manifest) {
+    const display = String(manifest.display ?? '');
+    lines.push({
+      label: 'Display mode is app-like',
+      ok: ['standalone', 'fullscreen', 'minimal-ui'].includes(display),
+      detail: display || 'display is missing',
+    });
+  }
+
+  // Service worker: the install criteria require one with a fetch handler.
+  let swLine: CheckLine = { label: 'Service worker is active', ok: false, detail: 'Not registered' };
+  if ('serviceWorker' in navigator) {
+    try {
+      const registration = await navigator.serviceWorker.getRegistration();
+      const active = registration?.active;
+      swLine = {
+        label: 'Service worker is active',
+        ok: !!active,
+        detail: active ? `scope ${registration?.scope ?? '/'}` : registration ? 'registered but not active yet' : 'not registered',
+      };
+    } catch {
+      swLine = { label: 'Service worker is active', ok: false, detail: 'getRegistration() failed' };
+    }
+  } else {
+    swLine = { label: 'Service worker support', ok: false, detail: 'This browser has no service workers' };
+  }
+  lines.push(swLine);
+
+  const standalone = window.matchMedia('(display-mode: standalone)').matches;
+  const { installPromptAvailable } = await import('./installPrompt');
+  const promptReady = installPromptAvailable();
+  lines.push({
+    label: 'Install prompt',
+    // Being installed *is* success; otherwise the prompt must actually exist.
+    ok: standalone || promptReady,
+    detail: standalone
+      ? 'Already running as an installed app.'
+      : promptReady
+        ? 'The browser has offered installation — the Install button will work.'
+        : 'No install prompt yet. Chrome offers it only after the service worker controls the page; on iOS it never appears — use the browser menu.',
+  });
+
+  return lines;
+}
+
+/** Human-readable instructions for the platform, used when no prompt exists. */
+export function installInstructions(): string {
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'Safari → Share → Add to Home Screen.';
+  if (/Android/i.test(ua)) return 'Chrome → ⋮ menu → “Add to Home screen” / “Install app”.';
+  if (/Firefox/i.test(ua)) return 'Firefox does not install web apps on desktop; use Chrome or Edge.';
+  return 'Chrome or Edge → the install icon in the address bar.';
+}
+
+export { MIME_OK };

@@ -3,11 +3,6 @@ import { log } from '../utils/log';
 
 export type PwaState = 'unsupported' | 'installable' | 'installed' | 'ios-manual';
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
-
 interface PwaEvents {
   state: { state: PwaState };
   update: { ready: boolean };
@@ -21,7 +16,6 @@ interface PwaEvents {
  * exact Share → Add to Home Screen steps instead of a button that cannot work.
  */
 class PwaManager extends Emitter<PwaEvents> {
-  private deferredPrompt: BeforeInstallPromptEvent | null = null;
   private stateValue: PwaState = 'unsupported';
   private registration: ServiceWorkerRegistration | null = null;
   private updateReady = false;
@@ -63,15 +57,19 @@ class PwaManager extends Emitter<PwaEvents> {
       this.setState('ios-manual');
     }
 
-    window.addEventListener('beforeinstallprompt', (event) => {
-      event.preventDefault();
-      this.deferredPrompt = event as BeforeInstallPromptEvent;
-      this.setState('installable');
-      log.info('PWA install prompt available');
+    // The prompt is captured at module load (src/app/installPrompt.ts) because
+    // the event can fire before this class starts. Re-use that instead of
+    // adding a listener that would miss it.
+    void import('./installPrompt').then((mod) => {
+      mod.onInstallPromptChange((available) => {
+        if (available) {
+          this.setState('installable');
+          log.info('PWA install prompt available');
+        }
+      });
     });
 
     window.addEventListener('appinstalled', () => {
-      this.deferredPrompt = null;
       this.setState('installed');
     });
 
@@ -159,22 +157,19 @@ class PwaManager extends Emitter<PwaEvents> {
   async install(): Promise<'accepted' | 'dismissed' | 'ios' | 'installed' | 'unavailable'> {
     if (this.stateValue === 'installed') return 'installed';
     if (this.stateValue === 'ios-manual') return 'ios';
-    const prompt = this.deferredPrompt;
-    if (!prompt) return 'unavailable';
-    try {
-      await prompt.prompt();
-      const choice = await prompt.userChoice;
-      this.deferredPrompt = null;
-      if (choice.outcome === 'accepted') {
-        this.setState('installed');
-        return 'accepted';
-      }
+    // Always go through the early-captured event: `deferredPrompt` here is only
+    // a mirror, and it is empty when the event fired before this class started.
+    const mod = await import('./installPrompt');
+    const outcome = await mod.promptInstall();
+    if (outcome === 'accepted') {
+      this.setState('installed');
+      return 'accepted';
+    }
+    if (outcome === 'dismissed') {
       this.setState('installable');
       return 'dismissed';
-    } catch (error) {
-      log.warn('install prompt failed', error);
-      return 'unavailable';
     }
+    return 'unavailable';
   }
 
   async requestPersistentStorage(): Promise<boolean> {

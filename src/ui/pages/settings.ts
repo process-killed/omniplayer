@@ -200,6 +200,32 @@ export function createSettingsPage(ctx: PageContext): PageInstance {
                 ? 'Install from Safari’s Share menu'
                 : 'This browser does not offer installation';
 
+        // A real checklist: every installability requirement, tested from the page.
+        const checkHost = el('div', { class: 'install-check__list', text: 'Run the check to see which requirement is missing.' });
+        const checkButton = el('button', { class: 'btn btn--sm', type: 'button', text: 'Run check' });
+        checkButton.addEventListener('click', async () => {
+          checkButton.disabled = true;
+          checkHost.innerHTML = '<span class="muted">Checking…</span>';
+          const { runPwaCheck, installInstructions } = await import('../../app/pwaCheck');
+          const lines = await runPwaCheck();
+          checkHost.innerHTML = lines
+            .map(
+              (line) => `<div class="install-check__row ${line.ok ? 'is-ok' : 'is-bad'}">
+                <span>${line.ok ? '✓' : '✕'}</span>
+                <b>${line.label}</b>
+                <em>${line.detail}</em>
+              </div>`,
+            )
+            .join('');
+          if (!lines.every((line) => line.ok)) {
+            checkHost.insertAdjacentHTML(
+              'beforeend',
+              `<div class="install-check__hint">Install from the browser: ${installInstructions()}</div>`,
+            );
+          }
+          checkButton.disabled = false;
+        });
+
         const installButton = el('button', {
           class: 'btn btn--primary btn--sm',
           html: `${icon('download', 15)} ${standalone ? 'Open as app' : 'Install OmniPlay'}`,
@@ -246,6 +272,13 @@ export function createSettingsPage(ctx: PageContext): PageInstance {
             settingRow('Install', standalone ? 'Already installed on this device.' : 'Adds OmniPlay to your home screen or app menu.', installButton),
             settingRow('Offline mode', 'The app shell and all code are cached after the first visit.', el('span', { class: 'chip chip--ok', text: navigator.onLine ? 'Online · cached' : 'Offline · cached' })),
             settingRow('Persistent storage', 'Ask the browser not to evict your history and settings.', persistButton),
+            el('div', { class: 'install-check' }, [
+              el('div', { class: 'row', style: { justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } }, [
+                el('b', { text: 'Why can’t I install it?' }),
+                checkButton,
+              ]),
+              checkHost,
+            ]),
           ]),
           sectionCard('Updates', 'A new build is downloaded in the background; you choose when to reload.', [
             settingRow('Version', 'OmniPlay 1.24.0', updateButton),
