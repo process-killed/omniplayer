@@ -88,17 +88,39 @@ export async function runPwaCheck(): Promise<CheckLine[]> {
   lines.push(swLine);
 
   const standalone = window.matchMedia('(display-mode: standalone)').matches;
-  const { installPromptAvailable } = await import('./installPrompt');
+  const { installPromptAvailable, detectInstalledApp } = await import('./installPrompt');
   const promptReady = installPromptAvailable();
+  const installedApp = await detectInstalledApp();
+
+  // The three states that look identical from the outside but need different
+  // fixes. `controller` is the one that matters most: an active worker that does
+  // not control *this page* still blocks the install prompt.
+  const controlled = !!navigator.serviceWorker?.controller;
+
+  let promptDetail: string;
+  let promptOk = false;
+  if (standalone) {
+    promptOk = true;
+    promptDetail = 'Already running as an installed app.';
+  } else if (promptReady) {
+    promptOk = true;
+    promptDetail = 'The browser has offered installation — the Install button will work.';
+  } else if (installedApp) {
+    promptOk = true;
+    promptDetail = 'OmniPlay is installed on this device. Open it from your app list — Chrome does not offer the prompt again.';
+  } else if (!controlled) {
+    promptDetail = 'The worker is registered but does not control this page yet. Reload once, then check again.';
+  } else {
+    promptDetail =
+      'No prompt yet. Chrome needs the manifest, icons, HTTPS and an active worker — all pass above — plus a little engagement; the install icon also appears in the address bar when ready.';
+  }
+
+  lines.push({ label: 'Install prompt', ok: promptOk, detail: promptDetail });
+
   lines.push({
-    label: 'Install prompt',
-    // Being installed *is* success; otherwise the prompt must actually exist.
-    ok: standalone || promptReady,
-    detail: standalone
-      ? 'Already running as an installed app.'
-      : promptReady
-        ? 'The browser has offered installation — the Install button will work.'
-        : 'No install prompt yet. Chrome offers it only after the service worker controls the page; on iOS it never appears — use the browser menu.',
+    label: 'Service worker controls this page',
+    ok: controlled,
+    detail: controlled ? 'Yes — installation can be offered.' : 'No — reload the page once so the worker takes control.',
   });
 
   return lines;

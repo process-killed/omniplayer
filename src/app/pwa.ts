@@ -96,7 +96,10 @@ class PwaManager extends Emitter<PwaEvents> {
 
   private async registerServiceWorker(): Promise<void> {
     try {
-      const registration = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+      const registration = await navigator.serviceWorker.register('./sw.js', {
+        scope: './',
+        updateViaCache: 'none',
+      });
       this.registration = registration;
 
       const track = (worker: ServiceWorker | null) => {
