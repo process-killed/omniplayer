@@ -41,6 +41,33 @@ export function alreadyInstalled(): boolean {
   return installed || window.matchMedia('(display-mode: standalone)').matches;
 }
 
+interface RelatedApp {
+  platform: string;
+  id?: string;
+  url?: string;
+}
+
+/**
+ * Is this site already installed as an app on this device?
+ *
+ * `display-mode` only tells us whether *this tab* is the app window. Someone can
+ * install OmniPlay and then open it in a normal tab, where `display-mode` is
+ * "browser" — and then `beforeinstallprompt` never fires again, which used to
+ * read as "installation is not supported here". That was wrong and confusing.
+ */
+export async function detectInstalledApp(): Promise<boolean> {
+  if (alreadyInstalled()) return true;
+  const api = (navigator as unknown as { getInstalledRelatedApps?: () => Promise<RelatedApp[]> })
+    .getInstalledRelatedApps;
+  if (!api) return false;
+  try {
+    const apps = await api.call(navigator);
+    return apps.some((app) => app.platform === 'webapp');
+  } catch {
+    return false;
+  }
+}
+
 export function onInstallPromptChange(listener: (available: boolean) => void): () => void {
   listeners.add(listener);
   listener(deferred !== null);

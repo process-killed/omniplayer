@@ -154,8 +154,17 @@ class PwaManager extends Emitter<PwaEvents> {
   /**
    * @returns what happened, so the UI can show the right follow-up.
    */
+  /** True when the app is installed on this device, even if this is a browser tab. */
+  async isInstalledApp(): Promise<boolean> {
+    const mod = await import('./installPrompt');
+    return mod.detectInstalledApp();
+  }
+
   async install(): Promise<'accepted' | 'dismissed' | 'ios' | 'installed' | 'unavailable'> {
     if (this.stateValue === 'installed') return 'installed';
+    // Installed but opened in a tab: the prompt will never fire again, and
+    // "not available in this browser" was a lie.
+    if (await this.isInstalledApp()) return 'installed';
     if (this.stateValue === 'ios-manual') return 'ios';
     // Always go through the early-captured event: `deferredPrompt` here is only
     // a mirror, and it is empty when the event fired before this class started.

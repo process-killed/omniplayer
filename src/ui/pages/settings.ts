@@ -191,14 +191,26 @@ export function createSettingsPage(ctx: PageContext): PageInstance {
 
       case 'app': {
         const standalone = pwa.isStandalone;
-        const stateLabel =
-          standalone
+        const stateChip = el('span', {
+          class: `chip ${standalone ? 'chip--ok' : pwa.state === 'installable' ? 'chip--accent' : ''}`,
+          text: standalone
             ? 'Installed — running as an app'
             : pwa.state === 'installable'
               ? 'Ready to install'
               : pwa.state === 'ios-manual'
                 ? 'Install from Safari’s Share menu'
-                : 'This browser does not offer installation';
+                : 'No install dialog in this browser',
+        });
+
+        // Installed but opened in a normal tab: the prompt never fires again, so
+        // say so instead of leaving a dead button and a misleading warning.
+        void pwa.isInstalledApp().then((isInstalled) => {
+          if (!isInstalled || standalone) return;
+          stateChip.textContent = 'Installed — open it from your app list';
+          stateChip.classList.add('chip--ok');
+          installButton.disabled = true;
+          installButton.innerHTML = `${icon('checkCircle', 15)} Installed`;
+        });
 
         // A real checklist: every installability requirement, tested from the page.
         const checkHost = el('div', { class: 'install-check__list', text: 'Run the check to see which requirement is missing.' });
@@ -241,7 +253,7 @@ export function createSettingsPage(ctx: PageContext): PageInstance {
             toast(
               pwa.isIOS
                 ? 'On iOS: Share → Add to Home Screen.'
-                : 'Installation is unavailable here. Use Chrome or Edge, over https.',
+                : 'Chrome and Edge offer this in the address bar. Safari on iOS uses Share → Add to Home Screen.',
               'info',
             );
           }
@@ -267,7 +279,7 @@ export function createSettingsPage(ctx: PageContext): PageInstance {
         panel.append(
           sectionCard('Install as an app', 'Runs in its own window, works offline, and appears in your app list.', [
             el('div', { class: 'install-status' }, [
-              el('span', { class: `chip ${standalone ? 'chip--ok' : pwa.state === 'installable' ? 'chip--accent' : ''}`, text: stateLabel }),
+              stateChip,
             ]),
             settingRow('Install', standalone ? 'Already installed on this device.' : 'Adds OmniPlay to your home screen or app menu.', installButton),
             settingRow('Offline mode', 'The app shell and all code are cached after the first visit.', el('span', { class: 'chip chip--ok', text: navigator.onLine ? 'Online · cached' : 'Offline · cached' })),

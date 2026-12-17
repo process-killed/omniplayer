@@ -278,10 +278,15 @@ export class App {
       return;
     }
     const result = await pwa.install();
-    if (result === 'accepted') toast('OmniPlay installed — open it from your home screen.', 'ok');
-    else if (result === 'dismissed') toast('Install dismissed. You can install later from Settings → App.', 'info');
-    else if (result === 'unavailable') {
-      toast('Install is not available in this browser. Use Chrome, Edge or Safari.', 'warn');
+    if (result === 'accepted') {
+      toast('OmniPlay installed — open it from your app list.', 'ok');
+    } else if (result === 'dismissed') {
+      toast('Install dismissed. You can install later from Settings → App & install.', 'info');
+    } else if (result === 'installed') {
+      toast('OmniPlay is already installed on this device — open it from your app list.', 'ok');
+    } else if (result === 'unavailable') {
+      const { installInstructions } = await import('./pwaCheck');
+      toast(`No install dialog from this browser. ${installInstructions()}`, 'info');
     }
   }
 
@@ -289,6 +294,10 @@ export class App {
     const sidebar = this.shell.querySelector('#sidebar');
     if (!sidebar) return;
     sidebar.classList.add('is-open');
+    // Freeze the page behind: a swipe inside the drawer used to scroll it.
+    // Both elements are locked because the document scroller is <html>.
+    document.body.classList.add('is-drawer-open');
+    document.documentElement.classList.add('is-drawer-open');
     this.scrim = el('div', { class: 'sidebar-scrim' });
     this.scrim.addEventListener('click', () => this.closeSidebar());
     this.shell.append(this.scrim);
@@ -296,6 +305,8 @@ export class App {
 
   private closeSidebar(): void {
     this.shell.querySelector('#sidebar')?.classList.remove('is-open');
+    document.body.classList.remove('is-drawer-open');
+    document.documentElement.classList.remove('is-drawer-open');
     this.scrim?.remove();
     this.scrim = null;
   }

@@ -206,7 +206,12 @@
       "url": "./#/player?src=%s"
     }
   ],
-  "related_applications": [],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "./manifest.webmanifest"
+    }
+  ],
   "edge_side_panel": {
     "preferred_width": 480
   },
