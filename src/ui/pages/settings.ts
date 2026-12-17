@@ -199,7 +199,7 @@ export function createSettingsPage(ctx: PageContext): PageInstance {
               ? 'Ready to install'
               : pwa.state === 'ios-manual'
                 ? 'Install from Safari’s Share menu'
-                : 'No install dialog in this browser',
+                : 'Install from Chrome’s menu',
         });
 
         // Installed but opened in a normal tab: the prompt never fires again, so

@@ -285,9 +285,40 @@ export class App {
     } else if (result === 'installed') {
       toast('OmniPlay is already installed on this device — open it from your app list.', 'ok');
     } else if (result === 'unavailable') {
-      const { installInstructions } = await import('./pwaCheck');
-      toast(`No install dialog from this browser. ${installInstructions()}`, 'info');
+      this.showInstallHelp();
     }
+  }
+
+  /**
+   * Everything is installable but Chrome has not offered the dialog — usually
+   * because it was dismissed once (Chrome remembers for ~90 days) or the app is
+   * already installed. Give the three paths that always work.
+   */
+  private showInstallHelp(): void {
+    const modal = openModal({
+      title: 'Install OmniPlay',
+      description: 'Chrome has not offered its install dialog. These three routes always work.',
+    });
+    const body = modal.root.querySelector('.modal__body') ?? modal.root;
+    const steps = el('div', { class: 'install-help' });
+    steps.innerHTML = `
+      <div class="install-help__row">
+        <b>1 · Address bar</b>
+        <span>Look for the install icon (a monitor with a down arrow) at the right of the URL bar. Click it.</span>
+      </div>
+      <div class="install-help__row">
+        <b>2 · Chrome menu</b>
+        <span>⋮ → <em>Cast, save and share</em> → <b>Install page as app…</b></span>
+      </div>
+      <div class="install-help__row">
+        <b>3 · DevTools</b>
+        <span>F12 → <b>Application</b> → <b>Manifest</b> → the <b>Install</b> button at the top. This bypasses the prompt entirely.</span>
+      </div>
+      <div class="install-help__note">
+        Already installed? Open <b>chrome://apps</b> and look for OmniPlay. Chrome stops offering the
+        dialog once the app is installed, and remembers a dismissal for about 90 days.
+      </div>`;
+    body.append(steps);
   }
 
   private openSidebar(): void {
