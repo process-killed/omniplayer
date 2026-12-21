@@ -1979,6 +1979,7 @@ class PlayerPage implements PageInstance, PlayerApi {
       this.el.querySelectorAll('.pbar').forEach((node) => node.classList.add('hidden'));
     }
     if (!embed.branding) this.el.classList.add('is-unbranded');
+    this.renderWatermark(embed);
 
     if (embed.remember) {
       try {
@@ -2879,6 +2880,47 @@ class PlayerPage implements PageInstance, PlayerApi {
       return;
     }
     this.ctx.router.navigate('home');
+  }
+
+  /**
+   * Watermark overlay for embeds — an image, text, or both, in one of four
+   * corners. It sits above the video but below the controls, never intercepts
+   * clicks unless a link was supplied, and fades with the chrome so it does not
+   * compete with subtitles.
+   */
+  private renderWatermark(embed: NonNullable<PlayerPage['options']['embed']>): void {
+    this.el.querySelector('.player__wm')?.remove();
+    if (!embed.wmImage && !embed.wmText) return;
+
+    const mark = el('div', {
+      class: `player__wm player__wm--${embed.wmPosition}`,
+      role: 'presentation',
+    });
+    mark.style.setProperty('--wm-opacity', String(embed.wmOpacity));
+    mark.style.setProperty('--wm-size', `${embed.wmSize}px`);
+
+    if (embed.wmImage) {
+      const img = el('img', { class: 'player__wm-img', src: embed.wmImage, alt: '', loading: 'lazy' });
+      img.addEventListener('error', () => img.remove());
+      mark.append(img);
+    }
+    if (embed.wmText) {
+      mark.append(el('span', { class: 'player__wm-text', text: embed.wmText }));
+    }
+
+    if (embed.wmLink) {
+      mark.classList.add('is-link');
+      mark.addEventListener('click', (event) => {
+        event.stopPropagation();
+        window.open(embed.wmLink, '_blank', 'noopener');
+      });
+    } else {
+      mark.style.pointerEvents = 'none';
+    }
+
+    // Above the video, below the bars.
+    const stage = this.el.querySelector('.player__media') ?? this.el;
+    stage.append(mark);
   }
 
   /** Neutral "nothing more to show" screen for embedded players. */

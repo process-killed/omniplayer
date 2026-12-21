@@ -195,8 +195,8 @@ body.is-player-route .mobile-tabbar {
 }
 
 .sidebar .nav {
-  flex: 1 1 auto;
-  min-height: 0;
+  /* Natural height: letting it shrink made its items overflow over the footer. */
+  flex: 0 0 auto;
 }
 
 .brand {
@@ -313,10 +313,11 @@ body.is-player-route .mobile-tabbar {
 
 .sidebar__foot {
   margin-top: auto;
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 0 4px;
+  padding: 8px 4px 0;
 }
 
 .install-card {

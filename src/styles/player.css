@@ -2599,3 +2599,101 @@ body.is-player-route .toasts {
 .player.is-chrome-peek .pbar {
   pointer-events: auto;
 }
+
+/* ============================================================================
+   Embed watermark
+
+   One mark, four corners, image and/or text. It lives above the video and below
+   the control bars, so it never covers the timeline, and it never eats clicks
+   unless the site owner gave it a link.
+   ========================================================================= */
+
+.player__wm {
+  position: absolute;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 46%;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(8, 10, 16, 0.42);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 6px 18px -10px rgba(0, 0, 0, 0.8);
+  opacity: var(--wm-opacity, 0.85);
+  transition: opacity 220ms var(--chrome-ease), transform 220ms var(--chrome-ease);
+  user-select: none;
+}
+
+.player__wm--tl { top: 12px; left: 12px; }
+.player__wm--tr { top: 12px; right: 12px; }
+
+/* The top bar owns the first ~56 px: a top-corner mark must sit below it while
+   the chrome is visible, or it covers the subtitle and menu buttons. */
+.player[data-chrome='visible'] .player__wm--tl,
+.player[data-chrome='visible'] .player__wm--tr {
+  top: 64px;
+}
+.player__wm--bl { bottom: 84px; left: 12px; }
+.player__wm--br { bottom: 84px; right: 12px; }
+
+/* With the bars hidden the mark can sit closer to the edge. */
+.player[data-chrome='hidden'] .player__wm--bl,
+.player[data-chrome='hidden'] .player__wm--br {
+  bottom: 14px;
+}
+
+.player__wm-img {
+  height: var(--wm-size, 36px);
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 6px;
+  display: block;
+}
+
+.player__wm-text {
+  font-size: calc(var(--wm-size, 36px) * 0.36);
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: #f4f6ff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.player__wm.is-link {
+  cursor: pointer;
+}
+
+.player__wm.is-link:hover {
+  opacity: 1;
+  transform: translateY(-1px);
+}
+
+/* Subtitles are the priority; step back while they are on screen. */
+.player.has-subs .player__wm--bl,
+.player.has-subs .player__wm--br {
+  opacity: calc(var(--wm-opacity, 0.85) * 0.45);
+}
+
+/* Tiny frames: the mark would cover the picture. */
+@container player (max-width: 340px) or (max-height: 200px) {
+  .player__wm {
+    padding: 3px 6px;
+    gap: 4px;
+    border-radius: 8px;
+    max-width: 60%;
+  }
+
+  .player__wm--bl,
+  .player__wm--br {
+    bottom: 52px;
+  }
+
+  .player__wm-img {
+    height: calc(var(--wm-size, 36px) * 0.6);
+  }
+}

@@ -1,7 +1,7 @@
 import type { PageContext, PageInstance } from './types';
 import { el, esc, toast, copyText } from '../dom';
 import { icon } from '../icons';
-import { notice, pageHead, settingRow, switchRow } from '../components';
+import { notice, pageHead, settingRow, switchRow, selectControl, rangeControl } from '../components';
 import { DEFAULT_EMBED, buildIframeCode, buildMountCode, buildReactCode, buildShareUrl, buildWebComponentCode, extractSource, type EmbedOptions } from '../../app/embed';
 
 /**
@@ -30,6 +30,68 @@ export function createSharePage(ctx: PageContext): PageInstance {
   const posterInput = el('input', { class: 'input', type: 'url', placeholder: 'https://host/poster.jpg', value: options.poster });
   const subtitleInput = el('input', { class: 'input', type: 'url', placeholder: 'https://host/subs.vtt or .srt', value: options.subtitle });
   const startInput = el('input', { class: 'input', type: 'number', min: '0', step: '1', placeholder: '0', value: options.start ? String(options.start) : '' });
+
+  /* ---------------------------------------------------------- watermark --- */
+
+  const watermarkImage = el('input', {
+    class: 'input',
+    type: 'url',
+    spellcheck: 'false',
+    placeholder: 'https://yoursite.com/logo.png',
+    value: options.wmImage,
+  });
+  watermarkImage.addEventListener('input', () => {
+    options.wmImage = watermarkImage.value.trim();
+    render();
+  });
+
+  const watermarkText = el('input', {
+    class: 'input',
+    type: 'text',
+    maxlength: '60',
+    placeholder: 'Your channel name',
+    value: options.wmText,
+  });
+  watermarkText.addEventListener('input', () => {
+    options.wmText = watermarkText.value.slice(0, 60);
+    render();
+  });
+
+  const watermarkPosition = selectControl(
+    options.wmPosition,
+    [
+      { value: 'tl', label: 'Top left' },
+      { value: 'tr', label: 'Top right' },
+      { value: 'bl', label: 'Bottom left' },
+      { value: 'br', label: 'Bottom right' },
+    ],
+    (value) => {
+      options.wmPosition = value;
+      render();
+    },
+  );
+
+  const watermarkSize = rangeControl(options.wmSize, 16, 96, 2, (value) => {
+    options.wmSize = value;
+    render();
+  });
+
+  const watermarkOpacity = rangeControl(options.wmOpacity, 0.2, 1, 0.05, (value) => {
+    options.wmOpacity = value;
+    render();
+  });
+
+  const watermarkLink = el('input', {
+    class: 'input',
+    type: 'url',
+    spellcheck: 'false',
+    placeholder: 'https://t.me/yourchannel',
+    value: options.wmLink,
+  });
+  watermarkLink.addEventListener('input', () => {
+    options.wmLink = watermarkLink.value.trim();
+    render();
+  });
 
   const iframeOut = el('textarea', { class: 'code-area', rows: '7', readonly: 'true', spellcheck: 'false' });
   const linkOut = el('input', { class: 'input mono-input', type: 'text', readonly: 'true' });
@@ -116,6 +178,22 @@ export function createSharePage(ctx: PageContext): PageInstance {
           }),
         ]),
       ]),
+      sectionCard(
+        'Watermark',
+        'Your logo, your text, or both — in any corner, like a channel watermark.',
+        [
+          settingRow(
+            'Image URL',
+            'A PNG or SVG served over HTTPS. Leave empty for text only.',
+            watermarkImage,
+          ),
+          settingRow('Text', 'Shown beside the image, or on its own.', watermarkText),
+          settingRow('Corner', 'Where the mark sits over the video.', watermarkPosition),
+          settingRow('Size', 'Height of the mark in pixels.', watermarkSize),
+          settingRow('Opacity', 'How strongly it shows through the picture.', watermarkOpacity),
+          settingRow('Link', 'Optional. Makes the watermark clickable.', watermarkLink),
+        ],
+      ),
       sectionCard('Embed code', 'Paste this where the player should appear. Switch format for your stack.', [
         formatTabs,
         iframeOut,

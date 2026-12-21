@@ -30,6 +30,16 @@ export interface EmbedOptions {
   download: boolean;
   /** Origins allowed to send postMessage commands; empty means "any parent". */
   origins: string[];
+  /** Watermark shown over the video: an image, text, or both. */
+  wmImage: string;
+  wmText: string;
+  /** tl · tr · bl · br — same four corners YouTube uses. */
+  wmPosition: string;
+  wmOpacity: number;
+  /** Height of the mark in pixels; text scales with it. */
+  wmSize: number;
+  /** Makes the watermark clickable. */
+  wmLink: string;
   /** Extra URLs played after the current one ends (site-owner playlists). */
   playlist: string[];
   /** Hide every control; tap-to-play and gestures still work. */
@@ -50,6 +60,12 @@ export interface EmbedOptions {
 }
 
 export const DEFAULT_EMBED: EmbedOptions = {
+  wmImage: '',
+  wmText: '',
+  wmPosition: 'br',
+  wmOpacity: 0.85,
+  wmSize: 36,
+  wmLink: '',
   playlist: [],
   chromeless: false,
   branding: true,
@@ -135,6 +151,14 @@ export function parseEmbedParams(params: Record<string, string>): EmbedOptions |
       .map((entry) => entry.trim())
       .filter(Boolean)
       .slice(0, 10),
+    wmImage: maybeDecode(params.wm ?? params.wmimage ?? ''),
+    wmText: (params.wmtext ?? '').slice(0, 60),
+    wmPosition: ['tl', 'tr', 'bl', 'br'].includes((params.wmpos ?? '').toLowerCase())
+      ? (params.wmpos ?? '').toLowerCase()
+      : 'br',
+    wmOpacity: Math.min(1, Math.max(0.1, Number(params.wmopacity ?? '0.85') || 0.85)),
+    wmSize: Math.min(160, Math.max(16, Number(params.wmsize ?? '36') || 36)),
+    wmLink: maybeDecode(params.wmlink ?? ''),
     playlist: (params.playlist ?? '')
       .split(',')
       .map((entry) => safeDecode(entry).trim())
@@ -160,6 +184,12 @@ export function buildEmbedUrl(baseHref: string, options: EmbedOptions): string {
   const url = new URL(baseHref);
   const params = new URLSearchParams();
   params.set('src', options.src);
+  if (options.wmImage) params.set('wm', options.wmImage);
+  if (options.wmText) params.set('wmtext', options.wmText);
+  if (options.wmPosition && options.wmPosition !== 'br') params.set('wmpos', options.wmPosition);
+  if (options.wmOpacity !== 0.85) params.set('wmopacity', String(options.wmOpacity));
+  if (options.wmSize !== 36) params.set('wmsize', String(options.wmSize));
+  if (options.wmLink) params.set('wmlink', options.wmLink);
   if (options.playlist.length) params.set('playlist', options.playlist.join(','));
   if (options.chromeless) params.set('chromeless', '1');
   if (!options.branding) params.set('branding', '0');
