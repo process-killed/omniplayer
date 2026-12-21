@@ -2,37 +2,38 @@ import type { PageContext, PageInstance } from './types';
 import { el, esc, copyText, toast } from '../dom';
 import { icon } from '../icons';
 import { notice, pageHead } from '../components';
-import { PROTOCOL_VERSION, mount, type MountedPlayer } from '../../app/embedApi';
+import { DEFAULT_EMBED, buildEmbedUrl, buildIframeCode, type EmbedOptions } from '../../app/embed';
+import { PROTOCOL_VERSION, type MountedPlayer } from '../../app/embedApi';
 
 /**
  * Developer documentation.
  *
- * Everything on this page is executable: the snippets are real, the preview is
- * the real player, and the example stream is a public HLS manifest that sends
- * the CORS headers the player needs. If a snippet does not work when copied,
- * that is a bug in this page, not in the reader's code.
+ * Written to be read top-to-bottom by someone who has never seen this player:
+ * one working example first, then recipes for the common jobs, then the full
+ * reference for when something needs looking up. Every snippet is real and every
+ * preview is the actual player.
  */
 
-const EXAMPLE = 'https://content.jwplatform.com/manifests/vM7nH0Kl.m3u8';
-const EXAMPLE_ENCODED = encodeURIComponent(EXAMPLE);
+const EXAMPLE_HLS = 'https://content.jwplatform.com/manifests/vM7nH0Kl.m3u8';
+const EXAMPLE_MP4 = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4';
 
 export function createDevelopersPage(_ctx: PageContext): PageInstance {
   const root = el('div', { class: 'page' });
   const origin = `${window.location.origin}${window.location.pathname}`.replace(/\/$/, '');
 
-  const embedUrl = `${origin}/#/embed?src=${EXAMPLE_ENCODED}&poster=&title=Demo%20stream`;
-  const simpleUrl = `${origin}/?src=${EXAMPLE_ENCODED}`;
+  const urlFor = (overrides: Partial<EmbedOptions> = {}) =>
+    buildEmbedUrl(`${origin}/`, { ...DEFAULT_EMBED, src: EXAMPLE_HLS, ...overrides });
 
-  /* ------------------------------------------------------------- copy blocks */
+  /* --------------------------------------------------------------- helpers */
 
-  const codeBlock = (label: string, code: string, hint?: string): HTMLElement => {
+  const code = (label: string, body: string, hint?: string): HTMLElement => {
     const wrap = el('div', { class: 'dev-block' });
     const head = el('div', { class: 'dev-block__head' });
     head.innerHTML = `<span>${esc(label)}</span>`;
     const copy = el('button', { class: 'dev-copy', type: 'button' });
     copy.innerHTML = `${icon('copy', 13)} Copy`;
     copy.addEventListener('click', async () => {
-      const ok = await copyText(code);
+      const ok = await copyText(body);
       copy.innerHTML = ok ? `${icon('check', 13)} Copied` : `${icon('x', 13)} Blocked`;
       toast(ok ? `${label} copied` : 'Clipboard blocked', ok ? 'ok' : 'warn');
       setTimeout(() => {
@@ -40,9 +41,8 @@ export function createDevelopersPage(_ctx: PageContext): PageInstance {
       }, 1600);
     });
     head.append(copy);
-
     const pre = el('pre', { class: 'dev-code' });
-    pre.textContent = code;
+    pre.textContent = body;
     wrap.append(head, pre);
     if (hint) {
       const note = el('p', { class: 'dev-hint' });
@@ -52,192 +52,189 @@ export function createDevelopersPage(_ctx: PageContext): PageInstance {
     return wrap;
   };
 
-  /* ---------------------------------------------------------------- snippets */
+  const step = (number: string, title: string, body: string, extra?: HTMLElement): HTMLElement => {
+    const node = el('div', { class: 'dev-step' });
+    node.innerHTML = `<span class="dev-step__n">${esc(number)}</span><div><b>${esc(title)}</b><p>${body}</p></div>`;
+    if (extra) node.append(extra);
+    return node;
+  };
 
-  const iframeSnippet = `<div style="position:relative;width:100%;aspect-ratio:16/9">
-  <iframe
-    src="${embedUrl}"
-    style="position:absolute;inset:0;width:100%;height:100%;border:0"
-    title="OmniPlay"
-    loading="lazy"
-    allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
-    allowfullscreen
-    referrerpolicy="no-referrer"
-  ></iframe>
-</div>`;
-
-  const componentSnippet = `<script type="module" src="${origin}/assets/main.js"></script>
-
-<omni-play
-  src="${EXAMPLE}"
-  title="Demo stream"
-  muted
-></omni-play>`;
-
-  const mountSnippet = `<script type="module" src="${origin}/assets/main.js"></script>
-<div id="player"></div>
-
-<script type="module">
-  const player = OmniPlay.mount('#player', {
-    src: '${EXAMPLE}',
-    title: 'Demo stream',
-    autoplay: true,
-    muted: true,          // required for autoplay in every browser
-    start: 0,
-  });
-
-  player.on('timeupdate', ({ currentTime, duration }) => {
-    console.log(currentTime.toFixed(1), '/', duration.toFixed(1));
-  });
-  player.on('ended', () => console.log('finished'));
-  player.on('error', (payload) => console.warn('player error', payload));
-  player.on('closed', () => console.log('viewer dismissed the player'));
-</script>`;
-
-  const hostBridgeSnippet = `<!-- Host page: drive the player without importing any library -->
-<button id="toggle">Play / pause</button>
-<input id="seek" type="range" min="0" max="100" value="0" />
-<span id="time">0:00</span>
-
-<iframe id="p" src="${embedUrl}"
-        style="width:100%;aspect-ratio:16/9;border:0"
-        allow="autoplay; fullscreen; picture-in-picture"
-        allowfullscreen></iframe>
-
-<script>
-  const frame = document.getElementById('p');
-
-  // Host → player
-  const send = (type, value) =>
-    frame.contentWindow.postMessage({ omniplay: type, value }, '*');
-
-  document.getElementById('toggle').onclick = () => send('toggle');
-  document.getElementById('seek').oninput = (event) =>
-    send('seek', Number(event.target.value));
-
-  // Player → host
-  window.addEventListener('message', (event) => {
-    const data = event.data;
-    if (!data || !data.omniplay) return;
-
-    if (data.omniplay === 'timeupdate') {
-      document.getElementById('time').textContent = data.currentTime.toFixed(0) + 's';
-      const pct = data.duration ? (data.currentTime / data.duration) * 100 : 0;
-      document.getElementById('seek').value = String(pct);
-    }
-    if (data.omniplay === 'error') {
-      // Show your own message instead of a bare player frame.
-      console.warn('playback failed:', data.code, data.message);
-    }
-    if (data.omniplay === 'closed') {
-      // The viewer dismissed the player — replace it with your own UI.
-      frame.replaceWith(Object.assign(document.createElement('p'), {
-        textContent: 'Try another episode',
-      }));
-    }
-  });
-</script>`;
-
-  /* ------------------------------------------------------------- playground */
+  /* ------------------------------------------------------------ playground */
 
   const playground = el('div', { class: 'dev-playground' });
+  const status = el('div', { class: 'dev-status', text: 'Ready.' });
   let controller: MountedPlayer | null = null;
-  const status = el('div', { class: 'dev-status', text: 'Mounting…' });
 
-  const playExample = () => {
+  const load = (src: string, extra: Partial<Record<string, string>> = {}) => {
     controller?.destroy();
     playground.innerHTML = '';
-    try {
-      controller = mount(playground, {
-        src: EXAMPLE,
-        title: 'JW Player demo stream',
-        muted: true,
-        autoplay: true,
-      });
-      status.textContent = 'Mounted. Events appear below as they fire.';
-      // One subscription covers every event; `type` tells them apart.
-      controller?.on((event) => {
-        if (event.type === 'timeupdate') return; // too chatty for the log
-        if (event.type === 'error') {
-          showPreviewFallback(event as { code?: string; message?: string });
-          return;
-        }
-        status.textContent = `${event.type} → ${JSON.stringify(event).slice(0, 90)}`;
-      });
-    } catch (error) {
-      status.textContent = `Mount failed: ${(error as Error).message}`;
-    }
+    const query = new URLSearchParams({ src, muted: '1', ...extra });
+    const url = `${origin}/#/embed?${query.toString()}`;
+    const frame = document.createElement('iframe');
+    frame.src = url;
+    frame.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture');
+    frame.setAttribute('allowfullscreen', 'true');
+    frame.style.cssText = 'width:100%;height:100%;border:0;display:block';
+    playground.append(frame);
+    status.textContent = `Loading ${src.split('/').pop()?.slice(0, 32)}…`;
+    window.setTimeout(() => {
+      status.textContent = 'This is a real iframe using the URL above — the same thing your page would embed.';
+    }, 1200);
   };
 
-  /**
-   * If the demo stream cannot be reached from the reader's network, say so
-   * calmly and keep the page useful — a full error card here would read as
-   * "the docs are broken".
-   */
-  const showPreviewFallback = (event: { code?: string; message?: string }) => {
-    controller?.destroy();
-    controller = null;
-    status.textContent = `${event.code ?? 'error'} — the demo stream could not be loaded from this network.`;
-    playground.innerHTML = `
-      <div class="dev-fallback">
-        <b>The demo stream did not load here</b>
-        <p>${event.code === 'cors-required'
-          ? 'The player could not read this manifest from your network. The snippets on this page are still correct — swap in your own URL to test.'
-          : 'Network blocked or the stream is offline. The snippets on this page are still correct — swap in your own URL to test.'}</p>
-        <button class="btn btn--sm" id="dev-retry">Try again</button>
-      </div>`;
-    playground.querySelector('#dev-retry')?.addEventListener('click', () => playExample());
+  const preset = (label: string, src: string, extra: Record<string, string> = {}) => {
+    const button = el('button', { class: 'btn btn--sm', type: 'button', text: label });
+    button.addEventListener('click', () => load(src, extra));
+    return button;
   };
 
-  const replay = el('button', { class: 'btn btn--sm', type: 'button' });
-  replay.innerHTML = `${icon('refresh', 14)} Reload preview`;
-  replay.addEventListener('click', playExample);
+  /* ---------------------------------------------------------------- recipes */
 
-  /* -------------------------------------------------------------- reference */
+  const recipes: Array<{ title: string; when: string; snippet: string; hint: string }> = [
+    {
+      title: 'Play a normal video file',
+      when: 'An MP4 or WebM link that already works in a browser.',
+      snippet: buildIframeCode(urlFor({ src: EXAMPLE_MP4 }), { ...DEFAULT_EMBED, src: EXAMPLE_MP4 }),
+      hint: 'The wrapper keeps a 16:9 box, so the page does not jump when the player loads.',
+    },
+    {
+      title: 'Play an HLS stream',
+      when: 'A .m3u8 playlist, e.g. a live channel or an adaptive VOD.',
+      snippet: buildIframeCode(urlFor({ src: EXAMPLE_HLS }), { ...DEFAULT_EMBED, src: EXAMPLE_HLS }),
+      hint: 'The player picks HLS.js automatically; nothing extra to configure.',
+    },
+    {
+      title: 'Autoplaying hero banner',
+      when: 'A muted background video on a landing page.',
+      snippet: `<div style="position:relative;width:100%;aspect-ratio:16/9">
+  <iframe
+    src="${urlFor({ src: EXAMPLE_MP4, autoplay: true, muted: true, controls: false, chromeless: true, branding: false })}"
+    style="position:absolute;inset:0;width:100%;height:100%;border:0"
+    allow="autoplay; fullscreen"
+    allowfullscreen
+  ></iframe>
+</div>`,
+      hint: 'Unmuted autoplay is blocked by every browser. Muted is the only reliable form.',
+    },
+    {
+      title: 'Episode chain (playlist)',
+      when: 'Several files that should play one after another.',
+      snippet: `${urlFor({ src: EXAMPLE_MP4, playlist: [EXAMPLE_MP4, EXAMPLE_MP4] })}`,
+      hint: 'Each URL plays when the previous one ends — no JavaScript on your side.',
+    },
+    {
+      title: 'White-label with your watermark',
+      when: 'You want your brand on the video, not ours.',
+      snippet: `${urlFor({
+        src: EXAMPLE_MP4,
+        branding: false,
+        wmText: 'yoursite.com',
+        wmPosition: 'br',
+        wmLink: 'https://example.com',
+      })}`,
+      hint: 'Add wm=<image-url> to show a logo instead of text. wmpos takes tl, tr, bl or br.',
+    },
+    {
+      title: 'Drive it from your own buttons',
+      when: 'Your page has its own play/pause UI.',
+      snippet: `const frame = document.querySelector('iframe');
 
-  const params: Array<[string, string, string, string]> = [
-    ['src', 'required', 'Media URL — a file, an HLS playlist (.m3u8), a DASH manifest (.mpd), or a magnet link.', 'src=https://host/video.mp4'],
-    ['start / t', '0', 'Start position in seconds. `t` is an alias, so share links from other players work.', 'start=90'],
-    ['end', '—', 'Stop playback at this second. Useful for clip embeds.', 'end=180'],
-    ['autoplay', '0', 'Start playing immediately. Browsers only allow this when muted.', 'autoplay=1&muted=1'],
-    ['muted', '0', 'Start muted. Required for reliable autoplay.', 'muted=1'],
-    ['loop', '0', 'Repeat the current source.', 'loop=1'],
-    ['controls', '1', 'Set to 0 to hide every control; gestures and keyboard still work.', 'controls=0'],
-    ['chromeless', '0', 'Hides all bars and the centre button — for hero banners.', 'chromeless=1'],
-    ['branding', '1', 'Set to 0 to hide the engine badge and title bar (white-label).', 'branding=0'],
-    ['title', '—', 'Caption shown in the player header.', 'title=Episode%201'],
-    ['poster', '—', 'Image shown before playback starts.', 'poster=https://host/p.jpg'],
-    ['sub', '—', 'External subtitle file (SRT, VTT, ASS).', 'sub=https://host/ep.srt'],
-    ['playlist', '—', 'Comma-separated URLs played in order after the current one ends.', 'playlist=url1,url2'],
-    ['sources', '—', 'Comma-separated mirrors; tried in order if the primary fails.', 'sources=a.mp4,b.mp4'],
-    ['remember', '0', 'Remember the viewer’s position per source in this browser and resume it.', 'remember=1'],
-    ['aspect', '—', 'Force a display ratio (16:9, 21:9, 4:3).', 'aspect=21:9'],
-    ['accent', '—', 'Brand colour as a hex value, URL-encoded.', 'accent=%23ff6600'],
-    ['audio', '—', 'Preferred audio language code, e.g. `hi` or `en`.', 'audio=hi'],
-    ['subtitle', '—', 'Preferred subtitle language code.', 'subtitle=en'],
-    ['quality', 'auto', 'Preferred quality level id, or `auto`.', 'quality=720'],
-    ['pip', '1', 'Set to 0 to hide Picture-in-Picture (canvas playback cannot support it).', 'pip=0'],
-    ['keyboard', '1', 'Set to 0 to disable keyboard shortcuts in the embed.', 'keyboard=0'],
-    ['download', '1', 'Set to 0 to hide the download entry.', 'download=0'],
-    ['origins', '—', 'Comma-separated parent origins allowed to send commands. Strongly recommended.', 'origins=https://yoursite.com'],
+// Host → player
+frame.contentWindow.postMessage({ omniplay: 'toggle' }, '*');
+frame.contentWindow.postMessage({ omniplay: 'seek', value: 42 }, '*');
+
+// Player → host
+window.addEventListener('message', (event) => {
+  const data = event.data;
+  if (data?.omniplay === 'timeupdate') console.log(data.currentTime, data.duration);
+});`,
+      hint: 'Works with no import at all — useful when you cannot add a bundler step.',
+    },
   ];
 
-  const paramTable = el('div', { class: 'dev-table' });
-  paramTable.innerHTML = `
-    <div class="dev-table__row dev-table__row--head">
-      <span>Parameter</span><span>Default</span><span>What it does</span><span>Example</span>
-    </div>
-    ${params
-      .map(
-        ([name, def, description, example]) => `
-      <div class="dev-table__row">
-        <code>${esc(name)}</code>
-        <span class="muted">${esc(def)}</span>
-        <span>${esc(description)}</span>
-        <code class="muted">${esc(example)}</code>
-      </div>`,
-      )
-      .join('')}`;
+  const recipeHost = el('div', { class: 'dev-recipes' });
+  for (const recipe of recipes) {
+    const card = el('div', { class: 'dev-recipe' });
+    const head = el('div', { class: 'dev-recipe__head' });
+    head.innerHTML = `<b>${esc(recipe.title)}</b><span>${esc(recipe.when)}</span>`;
+    card.append(head, code(recipe.title, recipe.snippet, recipe.hint));
+    recipeHost.append(card);
+  }
+
+  /* ------------------------------------------------------------- reference */
+
+  interface Param {
+    name: string;
+    def: string;
+    what: string;
+    example: string;
+    group: 'playback' | 'look' | 'branding' | 'behaviour';
+  }
+
+  const params: Param[] = [
+    { name: 'src', def: 'required', what: 'The media URL: file, .m3u8, .mpd, or magnet link.', example: 'src=https://host/v.mp4', group: 'playback' },
+    { name: 'start / t', def: '0', what: 'Start position in seconds. `t` is an alias for share links.', example: 'start=90', group: 'playback' },
+    { name: 'end', def: '—', what: 'Stop playback at this second.', example: 'end=180', group: 'playback' },
+    { name: 'autoplay', def: '0', what: 'Start immediately. Only works when muted.', example: 'autoplay=1&muted=1', group: 'playback' },
+    { name: 'muted', def: '0', what: 'Start muted.', example: 'muted=1', group: 'playback' },
+    { name: 'loop', def: '0', what: 'Repeat the current source.', example: 'loop=1', group: 'playback' },
+    { name: 'playlist', def: '—', what: 'Comma-separated URLs played in order.', example: 'playlist=a.mp4,b.mp4', group: 'playback' },
+    { name: 'sources', def: '—', what: 'Mirrors tried in order if the primary fails.', example: 'sources=a.mp4,b.mp4', group: 'playback' },
+    { name: 'remember', def: '0', what: 'Resume where this viewer stopped.', example: 'remember=1', group: 'playback' },
+    { name: 'quality', def: 'auto', what: 'Preferred quality level id.', example: 'quality=720', group: 'playback' },
+    { name: 'audio', def: '—', what: 'Preferred audio language code.', example: 'audio=hi', group: 'playback' },
+    { name: 'subtitle', def: '—', what: 'Preferred subtitle language code.', example: 'subtitle=en', group: 'playback' },
+    { name: 'sub', def: '—', what: 'External subtitle file (SRT, VTT, ASS).', example: 'sub=https://host/ep.srt', group: 'playback' },
+    { name: 'controls', def: '1', what: '0 hides every control; gestures still work.', example: 'controls=0', group: 'look' },
+    { name: 'chromeless', def: '0', what: 'Hides all bars and the centre button.', example: 'chromeless=1', group: 'look' },
+    { name: 'aspect', def: '—', what: 'Force a display ratio.', example: 'aspect=21:9', group: 'look' },
+    { name: 'accent', def: '—', what: 'Brand colour as a hex value.', example: 'accent=%23ff6600', group: 'look' },
+    { name: 'theme', def: 'dark', what: 'Player surface theme.', example: 'theme=light', group: 'look' },
+    { name: 'branding', def: '1', what: '0 hides the engine badge and title bar.', example: 'branding=0', group: 'branding' },
+    { name: 'wm', def: '—', what: 'Watermark image URL.', example: 'wm=https://host/logo.png', group: 'branding' },
+    { name: 'wmtext', def: '—', what: 'Watermark text, alone or beside the image.', example: 'wmtext=yoursite.com', group: 'branding' },
+    { name: 'wmpos', def: 'br', what: 'Corner: tl, tr, bl, br.', example: 'wmpos=tr', group: 'branding' },
+    { name: 'wmsize', def: '36', what: 'Watermark height in px.', example: 'wmsize=48', group: 'branding' },
+    { name: 'wmopacity', def: '0.85', what: 'How strongly the mark shows.', example: 'wmopacity=0.6', group: 'branding' },
+    { name: 'wmlink', def: '—', what: 'Makes the watermark clickable.', example: 'wmlink=https://t.me/you', group: 'branding' },
+    { name: 'pip', def: '1', what: '0 hides Picture-in-Picture.', example: 'pip=0', group: 'behaviour' },
+    { name: 'keyboard', def: '1', what: '0 disables keyboard shortcuts.', example: 'keyboard=0', group: 'behaviour' },
+    { name: 'download', def: '1', what: '0 hides the download entry.', example: 'download=0', group: 'behaviour' },
+    { name: 'origins', def: '—', what: 'Parent origins allowed to send commands.', example: 'origins=https://yoursite.com', group: 'behaviour' },
+  ];
+
+  const search = el('input', { class: 'input', type: 'search', placeholder: 'Filter parameters — try “watermark” or “autoplay”' });
+  const tableHost = el('div', { class: 'dev-table' });
+
+  const renderTable = () => {
+    const term = search.value.trim().toLowerCase();
+    const shown = params.filter(
+      (param) =>
+        !term ||
+        param.name.toLowerCase().includes(term) ||
+        param.what.toLowerCase().includes(term) ||
+        param.group.includes(term),
+    );
+    tableHost.innerHTML = `
+      <div class="dev-table__row dev-table__row--head"><span>Parameter</span><span>Default</span><span>What it does</span><span>Example</span></div>
+      ${
+        shown.length
+          ? shown
+              .map(
+                (param) => `<div class="dev-table__row">
+                  <code>${esc(param.name)}</code>
+                  <span class="muted">${esc(param.def)}</span>
+                  <span>${esc(param.what)}</span>
+                  <code class="muted">${esc(param.example)}</code>
+                </div>`,
+              )
+              .join('')
+          : '<div class="dev-table__row"><span class="muted">Nothing matches that.</span></div>'
+      }`;
+  };
+  search.addEventListener('input', renderTable);
+
+  /* -------------------------------------------------------------- protocol */
 
   const commands: Array<[string, string, string]> = [
     ['play', '—', 'Start playback'],
@@ -264,127 +261,89 @@ export function createDevelopersPage(_ctx: PageContext): PageInstance {
     ['error', 'Playback failed — includes code and message'],
     ['tracks', 'Audio, subtitle and quality lists'],
     ['state-reply', 'Answer to getState'],
-    ['closed', 'The viewer dismissed the player; replace it with your own UI'],
+    ['closed', 'The viewer dismissed the player'],
   ];
 
-  /* ------------------------------------------------------------------ layout */
+  /* --------------------------------------------------------------- layout */
 
   root.append(
     pageHead(
       'For developers',
-      'Put OmniPlay on any site. No build step, no SDK to install — an iframe, a query string and a tiny message protocol.',
-      [replay],
-    ),
-
-    notice(
-      'Every example below uses this public HLS stream and it genuinely plays here: ' +
-        `${EXAMPLE}. It sends the CORS headers the player needs, which is why it works.`,
-      'info',
+      'Put OmniPlay on any page. No SDK to install, no build step — one iframe and, if you want, a tiny message protocol.',
+      [
+        (() => {
+          const button = el('button', { class: 'btn btn--sm', type: 'button', text: 'Copy quick-start' });
+          button.addEventListener('click', async () => {
+            const ok = await copyText(buildIframeCode(urlFor({ src: EXAMPLE_MP4 }), { ...DEFAULT_EMBED, src: EXAMPLE_MP4 }));
+            toast(ok ? 'Quick-start snippet copied' : 'Clipboard blocked', ok ? 'ok' : 'warn');
+          });
+          return button;
+        })(),
+      ],
     ),
 
     el('div', { class: 'card' }, [
-      el('div', { class: 'card__title' }, [el('span', { text: '1 · Live preview' })]),
+      el('div', { class: 'card__title' }, [el('span', { text: 'Start here' })]),
+      step('1', 'Pick a media URL', 'Anything the browser can fetch: an MP4, an HLS playlist, a DASH manifest, or a magnet link.'),
+      step('2', 'Build the embed URL', 'Append it as <code>?src=</code> — encoded — to this site’s address. That single URL is the whole integration.'),
+      step('3', 'Drop it in an iframe', 'Add <code>allowfullscreen</code> and the <code>allow</code> list, and you are done.'),
+      el('div', { class: 'row', style: { marginTop: '12px', gap: '8px', flexWrap: 'wrap' } }, [
+        preset('Try HLS', EXAMPLE_HLS),
+        preset('Try MP4', EXAMPLE_MP4),
+        preset('Try with watermark', EXAMPLE_MP4, { wmtext: 'process killed', wmpos: 'tr' }),
+      ]),
       playground,
       status,
-      el('p', { class: 'dev-hint' }, [
-        el('span', {
-          text: 'This is the real player, mounted with OmniPlay.mount(). Progress events are suppressed in the log; everything else is shown as it fires.',
-        }),
-      ]),
     ]),
 
     el('div', { class: 'card' }, [
-      el('div', { class: 'card__title' }, [el('span', { text: '2 · The 30-second version' })]),
+      el('div', { class: 'card__title' }, [el('span', { text: 'Recipes' })]),
+      el('p', { class: 'muted', text: 'Copy the one that matches what you are building. Each is complete.' }),
+      recipeHost,
+    ]),
+
+    el('div', { class: 'card' }, [
+      el('div', { class: 'card__title' }, [el('span', { text: 'Every parameter' })]),
+      el('p', { class: 'muted', text: 'URL-encode values. Booleans accept 1/0 or true/false. Unknown parameters are ignored, never fatal.' }),
+      search,
+      tableHost,
+    ]),
+
+    el('div', { class: 'card' }, [
+      el('div', { class: 'card__title' }, [el('span', { text: `Message protocol (v${PROTOCOL_VERSION})` })]),
       el('p', {
         class: 'muted',
-        text: 'Append your media URL to the player address and it plays. Nothing else required.',
+        text: 'Host → player: frame.contentWindow.postMessage({ omniplay: "<command>", value? }, "*"). Player → host: listen for "message" and read event.data.omniplay.',
       }),
-      codeBlock(
-        'Simplest possible embed',
-        simpleUrl,
-        'Open this in a tab first — if the source plays there, it will play in your iframe too.',
-      ),
-      el('p', { class: 'muted', text: 'Prefer an explicit embed route with options? Same thing, more control:' }),
-      codeBlock('Full embed URL', embedUrl),
-    ]),
-
-    el('div', { class: 'card' }, [
-      el('div', { class: 'card__title' }, [el('span', { text: '3 · Pick your integration' })]),
-      codeBlock(
-        'HTML — iframe (works everywhere)',
-        iframeSnippet,
-        'The wrapper keeps a 16:9 box so the page does not jump when the player loads. `allowfullscreen` and the `allow` list are what enable fullscreen and PiP.',
-      ),
-      codeBlock(
-        'Web component — no JavaScript on your page',
-        componentSnippet,
-        'Attributes map 1:1 to the query parameters. Methods and events are available on the element if you need them later.',
-      ),
-      codeBlock(
-        'JavaScript — OmniPlay.mount()',
-        mountSnippet,
-        'mount() returns a controller: play(), pause(), seek(), setVolume(), setMuted(), setRate(), load(), setSubtitle(), setQuality(), setAudioTrack(), setDanmaku(), requestFullscreen(), getState(), on(), destroy().',
-      ),
-      codeBlock(
-        'Host page — drive it with postMessage only',
-        hostBridgeSnippet,
-        'No import, no bundle: the iframe talks to your page over postMessage. This is the pattern to use when your site is built on a framework you would rather not touch.',
-      ),
-    ]),
-
-    el('div', { class: 'card' }, [
-      el('div', { class: 'card__title' }, [el('span', { text: '4 · Every parameter' })]),
-      el('p', {
-        class: 'muted',
-        text: 'All values are URL-encoded. Booleans accept 1/0 or true/false. Anything unknown is ignored, never fatal.',
-      }),
-      paramTable,
-    ]),
-
-    el('div', { class: 'card' }, [
-      el('div', { class: 'card__title' }, [el('span', { text: `5 · postMessage protocol (v${PROTOCOL_VERSION})` })]),
-      el('p', {
-        class: 'muted',
-        text: 'Host → player: frame.contentWindow.postMessage({ omniplay: "<command>", value? }, "*"). Player → host: window.addEventListener("message", …), where event.data.omniplay is the event name.',
-      }),
-      el('h3', { class: 'dev-h3', text: 'Commands' }),
-      el('div', { class: 'dev-table dev-table--two' , innerHTML: `
+      el('h3', { class: 'dev-h3', text: 'Commands you can send' }),
+      el('div', { class: 'dev-table dev-table--two', html: `
         <div class="dev-table__row dev-table__row--head"><span>Command</span><span>Value</span><span>Effect</span></div>
         ${commands.map(([name, value, description]) => `
-          <div class="dev-table__row">
-            <code>${esc(name)}</code>
-            <span class="muted">${esc(value)}</span>
-            <span>${esc(description)}</span>
-          </div>`).join('')}` }),
-
-      el('h3', { class: 'dev-h3', text: 'Events' }),
-      el('div', { class: 'dev-table dev-table--two', innerHTML: `
+          <div class="dev-table__row"><code>${esc(name)}</code><span class="muted">${esc(value)}</span><span>${esc(description)}</span></div>`).join('')}` }),
+      el('h3', { class: 'dev-h3', text: 'Events it sends back' }),
+      el('div', { class: 'dev-table dev-table--two', html: `
         <div class="dev-table__row dev-table__row--head"><span>Event</span><span>When</span></div>
         ${events.map(([name, description]) => `
-          <div class="dev-table__row">
-            <code>${esc(name)}</code>
-            <span>${esc(description)}</span>
-          </div>`).join('')}` }),
-      notice(
-        'Lock it down with origins= in the embed URL. Without it, any page that frames the player can send it commands.',
-        'warn',
-      ),
+          <div class="dev-table__row"><code>${esc(name)}</code><span>${esc(description)}</span></div>`).join('')}` }),
+      notice('Add origins= to the embed URL. Without it, any page that frames the player can send it commands.', 'warn'),
     ]),
 
     el('div', { class: 'card' }, [
-      el('div', { class: 'card__title' }, [el('span', { text: '6 · Things that will bite you' })]),
-      el('ul', { class: 'dev-list', innerHTML: `
-        <li><b>CORS.</b> If the host sends no <code>Access-Control-Allow-Origin</code>, the player cannot read the bytes — MKV, multi-audio and subtitle extraction all fail, and no client-side trick fixes it. The HLS example above works because jwplatform allows cross-origin reads.</li>
-        <li><b>Autoplay.</b> Every browser blocks unmuted autoplay. Use <code>autoplay=1&amp;muted=1</code> and let the viewer unmute.</li>
-        <li><b>Fullscreen on iOS.</b> iPhone Safari fullscreens the video element only, and cannot rotate the screen — the player asks the viewer to turn the device instead of faking a rotation.</li>
-        <li><b>Manifests are not files.</b> An <code>.m3u8</code> or <code>.mpd</code> is a stream: “download this video” is not meaningful for it, and the player says so rather than saving a text file.</li>
-        <li><b>Expiring URLs.</b> <code>remember=1</code> keys the saved position by URL, so signed links that change on every load will not resume.</li>
-        <li><b>Errors are yours to style.</b> When playback fails the player shows a neutral card and posts <code>closed</code> if the viewer dismisses it — replace the frame with your own “try another episode” UI.</li>
+      el('div', { class: 'card__title' }, [el('span', { text: 'When it does not work' })]),
+      el('div', { class: 'dev-table dev-table--two', html: `
+        <div class="dev-table__row dev-table__row--head"><span>You see</span><span>What it means</span></div>
+        <div class="dev-table__row"><code>Black frame, no error</code><span>The host blocks browser reads (CORS). No client-side trick fixes it — the file must be served with <code>Access-Control-Allow-Origin</code>, or through a proxy you control.</span></div>
+        <div class="dev-table__row"><code>Autoplay refused</code><span>Browsers only allow autoplay when muted. Use <code>autoplay=1&amp;muted=1</code> and let the viewer unmute.</span></div>
+        <div class="dev-table__row"><code>Fullscreen does nothing</code><span>The iframe is missing <code>allowfullscreen</code>, or <code>fullscreen</code> is missing from the <code>allow</code> list.</span></div>
+        <div class="dev-table__row"><code>iPhone fullscreen is odd</code><span>iOS fullscreens only the video element and cannot rotate the screen. The player asks the viewer to turn the device instead of faking it.</span></div>
+        <div class="dev-table__row"><code>“Download” on an .m3u8</code><span>A manifest is a stream, not a file. The player says so rather than saving a text file.</span></div>
+        <div class="dev-table__row"><code>Resume never works</code><span><code>remember=1</code> is keyed by URL — signed links that change each load will not match.</span></div>
       ` }),
     ]),
   );
 
-  playExample();
+  renderTable();
+  load(EXAMPLE_HLS);
 
   return {
     el: root,

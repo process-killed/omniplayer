@@ -4167,3 +4167,92 @@ body.is-player-route {
   color: var(--txt-2);
   line-height: 1.55;
 }
+
+/* -------------------------------------------------- developer docs additions */
+
+.dev-step {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.dev-step:first-of-type {
+  border-top: 0;
+}
+
+.dev-step__n {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.dev-step b {
+  font-size: 13.5px;
+  display: block;
+  margin-bottom: 2px;
+}
+
+.dev-step p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--txt-3);
+  line-height: 1.55;
+}
+
+.dev-step code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+
+.dev-recipes {
+  display: grid;
+  gap: 4px;
+}
+
+.dev-recipe {
+  padding: 4px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.dev-recipe:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.dev-recipe__head {
+  display: grid;
+  gap: 2px;
+  padding: 10px 0 0;
+}
+
+.dev-recipe__head b {
+  font-size: 14px;
+}
+
+.dev-recipe__head span {
+  font-size: 12.5px;
+  color: var(--txt-3);
+}
+
+.dev-recipe .dev-block {
+  margin-top: 8px;
+}
+
+/* The parameter filter sits directly above the table. */
+.card > .input[type='search'] {
+  margin: 10px 0 4px;
+}
