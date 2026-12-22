@@ -723,6 +723,7 @@ body.is-player-route .toasts {
   inset: 0 auto 0 0;
   width: 100%;
   height: 100%;
+  transform: scaleX(0);
   transform-origin: left center;
   will-change: transform;
   border-radius: 999px;
@@ -736,6 +737,7 @@ body.is-player-route .toasts {
   inset: 0 auto 0 0;
   width: 100%;
   height: 100%;
+  transform: scaleX(0);
   transform-origin: left center;
   will-change: transform;
   border-radius: 999px;
@@ -747,6 +749,9 @@ body.is-player-route .toasts {
 .tl__handle {
   position: absolute;
   top: 50%;
+  /* Explicit start position: `left: auto` used to drop it at the end of the
+     flex row, detached from the played fill. */
+  left: 0;
   width: 16px;
   height: 16px;
   border-radius: 50%;
