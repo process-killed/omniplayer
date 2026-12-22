@@ -721,7 +721,10 @@ body.is-player-route .toasts {
 .tl__buffered {
   position: absolute;
   inset: 0 auto 0 0;
+  width: 100%;
   height: 100%;
+  transform-origin: left center;
+  will-change: transform;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.26);
   pointer-events: none;
@@ -731,7 +734,10 @@ body.is-player-route .toasts {
 .tl__played {
   position: absolute;
   inset: 0 auto 0 0;
+  width: 100%;
   height: 100%;
+  transform-origin: left center;
+  will-change: transform;
   border-radius: 999px;
   background: linear-gradient(90deg, var(--accent), var(--accent-strong));
   pointer-events: none;
@@ -2696,4 +2702,38 @@ body.is-player-route .toasts {
   .player__wm-img {
     height: calc(var(--wm-size, 36px) * 0.6);
   }
+}
+
+/* ============================================================================
+   Playback smoothness
+
+   The video surface is promoted to its own layer so the browser never has to
+   re-composite the page around it while frames arrive — that is what produced
+   the flicker on some GPUs.
+   ========================================================================= */
+
+.player__video,
+.player__canvas,
+.player__media > video,
+.player__media > canvas {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  /* No opacity or filter transitions: they force a repaint per frame. */
+  transition: none !important;
+  background: #000;
+}
+
+/* The controls fade with the chrome, but they must never re-layout the stage. */
+.pbar {
+  will-change: opacity;
+}
+
+/* While scrubbing, the handle gets promoted; otherwise it stays cheap. */
+.tl.is-dragging .tl__handle {
+  will-change: left;
+}
+
+html[data-profile='low'] .player__media {
+  /* Cheap, flat surface on weak devices. */
+  background: #000;
 }

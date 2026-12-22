@@ -4256,3 +4256,123 @@ body.is-player-route {
 .card > .input[type='search'] {
   margin: 10px 0 4px;
 }
+
+/* ============================================================================
+   Smoothness pass
+
+   Three rules govern everything below:
+     1. Animate only `transform` and `opacity` — the two properties the compositor
+        can run without touching layout.
+     2. Keep long lists out of the layout engine with `content-visibility`.
+     3. Drop the expensive effects entirely on the low-memory profile.
+   ========================================================================= */
+
+/* Cards and rows are independent boxes: nothing inside them can force the page
+   to re-layout. */
+.card,
+.media-row,
+.setting-row,
+.contact-card,
+.tools-preset {
+  contain: layout paint;
+}
+
+/* Long lists skip off-screen rendering work. */
+.media-list,
+.history-list,
+.dl-list,
+.dev-recipes {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 400px;
+}
+
+/* ---- page transition ---------------------------------------------------- */
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+#main > .page {
+  animation: page-in 260ms var(--ease) both;
+}
+
+/* ---- nav: an indicator that slides, instead of a background that pops ---- */
+
+.nav__item {
+  position: relative;
+  transition: background-color 160ms var(--ease), color 160ms var(--ease), transform 120ms var(--ease);
+}
+
+.nav__item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 0;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+  transform: translateY(-50%);
+  transition: height 220ms var(--ease);
+}
+
+.nav__item.is-active::before {
+  height: 18px;
+}
+
+.nav__item:active {
+  transform: scale(0.985);
+}
+
+/* ---- press feedback ----------------------------------------------------- */
+
+.btn,
+.icon-btn,
+.pbtn,
+.chip,
+.seg__item {
+  transition: transform 120ms var(--ease), background-color 160ms var(--ease),
+    border-color 160ms var(--ease), color 160ms var(--ease), box-shadow 160ms var(--ease);
+}
+
+.btn:active,
+.icon-btn:active,
+.pbtn:active {
+  transform: scale(0.96);
+}
+
+/* ---- low-memory profile: no expensive blur anywhere --------------------- */
+
+html[data-profile='low'] .popover,
+html[data-profile='low'] .sheet,
+html[data-profile='low'] .modal,
+html[data-profile='low'] .topbar,
+html[data-profile='low'] .player__wm,
+html[data-profile='low'] .join-banner {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-profile='low'] .card::after,
+html[data-profile='low'] .media-row::after {
+  display: none;
+}
+
+/* ---- anyone who asked for less motion gets none of it ------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  #main > .page {
+    animation: none;
+  }
+
+  .nav__item::before {
+    transition: none;
+  }
+}
