@@ -2809,14 +2809,8 @@ html.reduce-effects * {
   50% { box-shadow: 0 0 0 14px rgba(255, 255, 255, 0); }
 }
 
-/* Timeline handle grows under the pointer. */
-.tl__handle {
-  transition: transform 140ms var(--ease-spring), opacity 140ms ease;
-}
-
-.tl:hover .tl__handle {
-  transform: translate(-50%, -50%) scale(1.25);
-}
+/* The timeline handle is styled entirely in player.css. A second rule here used
+   to re-centre it with a transform, which shifted the dot away from the fill. */
 
 /* Respect the user's motion preference and the low-memory profile. */
 @media (prefers-reduced-motion: reduce) {

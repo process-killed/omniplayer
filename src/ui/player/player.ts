@@ -2316,8 +2316,13 @@ class PlayerPage implements PageInstance, PlayerApi {
     if (!duration || !Number.isFinite(duration)) return;
     const ratio = clamp((event.clientX - rect.left) / rect.width, 0, 1);
     this.pm.seek(ratio * duration);
-    this.tlPlayed.style.width = `${ratio * 100}%`;
-    this.tlHandle.style.left = `${ratio * 100}%`;
+    const percent = ratio * 100;
+    this.tlPlayed.style.transform = `scaleX(${ratio})`;
+    this.tlHandle.style.left = `${percent}%`;
+    // Keep the loop's memo in step, or its next "did it change?" check skips the
+    // repaint and the fill snaps back.
+    this.lastPercent = percent;
+    this.tl.setAttribute('aria-valuenow', String(Math.round(percent)));
   }
 
   private updateTrackButtons(tracks: TrackInfo[]): void {
