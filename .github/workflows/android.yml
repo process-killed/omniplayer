@@ -65,18 +65,17 @@ jobs:
 
       - name: Generate the launcher icon and splash
         run: |
-          # One 1024x1024 source is all the generator needs.
+          # ImageMagick ships with the runner — no npm install, no sharp, nothing
+          # that can fail to resolve. It only upscales the 512 px icon we already
+          # have to the 1024 px source the generator expects.
           mkdir -p assets
-          npx --yes sharp-cli --version >/dev/null 2>&1 || npm i -D sharp --ignore-scripts --no-audit --no-fund
-          node -e "
-            const sharp = require('sharp');
-            sharp('public/icon-512.png').resize(1024, 1024).png().toFile('assets/icon-only.png')
-              .then(() => sharp('public/icon-512.png').resize(2732, 2732).png().toFile('assets/splash.png'))
-              .then(() => console.log('icon assets written'))
-              .catch((e) => { console.error('icon generation failed:', e.message); process.exit(1); });
-          "
-          npx --yes @capacitor/assets generate --android --assetPath assets || echo "icon generation skipped"
-          ls -la android/app/src/main/res/mipmap-xxxhdpi 2>/dev/null || true
+          if command -v magick >/dev/null 2>&1; then IM=magick; else IM=convert; fi
+          "$IM" public/icon-512.png -resize 1024x1024 assets/icon-only.png
+          "$IM" public/icon-512.png -resize 1600x1600 -background "#0a0b0f" -gravity center -extent 2732x2732 assets/splash.png
+          ls -la assets
+          npx --yes @capacitor/assets generate --android --assetPath assets
+          echo "--- generated launcher icons ---"
+          ls -la android/app/src/main/res/mipmap-xxxhdpi || true
 
       - name: Point Gradle at the SDK
         run: echo "sdk.dir=$ANDROID_HOME" > android/local.properties
