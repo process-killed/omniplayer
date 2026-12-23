@@ -63,6 +63,21 @@ jobs:
       - name: Patch the Android manifest
         run: python3 .github/scripts/patch-manifest.py android/app/src/main/AndroidManifest.xml
 
+      - name: Generate the launcher icon and splash
+        run: |
+          # One 1024x1024 source is all the generator needs.
+          mkdir -p assets
+          npx --yes sharp-cli --version >/dev/null 2>&1 || npm i -D sharp --ignore-scripts --no-audit --no-fund
+          node -e "
+            const sharp = require('sharp');
+            sharp('public/icon-512.png').resize(1024, 1024).png().toFile('assets/icon-only.png')
+              .then(() => sharp('public/icon-512.png').resize(2732, 2732).png().toFile('assets/splash.png'))
+              .then(() => console.log('icon assets written'))
+              .catch((e) => { console.error('icon generation failed:', e.message); process.exit(1); });
+          "
+          npx --yes @capacitor/assets generate --android --assetPath assets || echo "icon generation skipped"
+          ls -la android/app/src/main/res/mipmap-xxxhdpi 2>/dev/null || true
+
       - name: Point Gradle at the SDK
         run: echo "sdk.dir=$ANDROID_HOME" > android/local.properties
 
@@ -97,7 +112,22 @@ jobs:
           path: out/*
           retention-days: 30
 
-      - name: Attach to release
+      # A rolling release, so the site's stable link works after any push to main:
+      #   https://github.com/<owner>/<repo>/releases/latest/download/omniplay.apk
+      # Without this, that URL 404s until a v* tag is pushed.
+      - name: Publish rolling release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: Latest APK
+          body: Built automatically from the latest commit on main.
+          make_latest: true
+          files: |
+            out/omniplay.apk
+            out/omniplay.apk.sha256
+
+      - name: Attach to versioned release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
