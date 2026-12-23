@@ -21,3 +21,9 @@
 # The vendored WebTorrent bundle is versioned by filename; keep it long-lived.
 /vendor/*
   Cache-Control: public, max-age=31536000, immutable
+
+# The APK is served by Cloudflare's CDN, so Android downloads it directly.
+/omniplay.apk
+  Content-Type: application/vnd.android.package-archive
+  Content-Disposition: attachment; filename="omniplay.apk"
+  Cache-Control: public, max-age=600

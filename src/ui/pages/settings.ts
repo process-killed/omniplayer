@@ -266,7 +266,9 @@ export function createSettingsPage(ctx: PageContext): PageInstance {
         });
 
         // The APK is published by the Android workflow to the latest release.
-        const apkUrl = 'https://github.com/process-killed/omniplayer/releases/latest/download/omniplay.apk';
+        // Served by Cloudflare Pages from the build output (scripts/fetch-apk.mjs).
+        // Falls back to the GitHub release if a deploy ran without the APK.
+        const apkUrl = new URL('omniplay.apk', window.location.href).href;
         const apkButton = el('a', {
           class: 'btn btn--sm',
           href: apkUrl,
