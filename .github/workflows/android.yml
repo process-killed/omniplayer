@@ -1,0 +1,95 @@
+name: Android APK
+
+# Builds a real APK on GitHub's runners — they have the Android SDK, this is the
+# only place it can be compiled. Runs on every push to main, and attaches the APK
+# to a release when a v* tag is pushed, giving the site a stable download URL:
+#   https://github.com/<owner>/<repo>/releases/latest/download/omniplay.apk
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Build the web app
+        run: npm run build
+
+      - name: Add Capacitor
+        run: |
+          npm i -D @capacitor/cli@6 @capacitor/core@6 @capacitor/android@6 --ignore-scripts --no-audit --no-fund
+          if [ ! -d android ]; then npx cap add android; fi
+          npx cap sync android
+
+      - name: Patch the Android manifest
+        run: python3 .github/scripts/patch-manifest.py android/app/src/main/AndroidManifest.xml
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Build signed release APK
+        if: env.KEYSTORE_BASE64 != ''
+        working-directory: android
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > app/release.keystore
+          python3 ../.github/scripts/add-signing.py app/build.gradle
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Collect the APK
+        run: |
+          mkdir -p out
+          RELEASE=$(find android/app/build/outputs/apk/release -name '*.apk' 2>/dev/null | head -1)
+          DEBUG=$(find android/app/build/outputs/apk/debug -name '*.apk' | head -1)
+          SRC="${RELEASE:-$DEBUG}"
+          echo "Using $SRC"
+          cp "$SRC" out/omniplay.apk
+          sha256sum out/omniplay.apk | tee out/omniplay.apk.sha256
+          ls -lh out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: omniplay-apk
+          path: out/*
+          retention-days: 30
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            out/omniplay.apk
+            out/omniplay.apk.sha256
