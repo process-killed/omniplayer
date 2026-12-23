@@ -65,17 +65,22 @@ jobs:
 
       - name: Generate the launcher icon and splash
         run: |
-          # ImageMagick ships with the runner — no npm install, no sharp, nothing
-          # that can fail to resolve. It only upscales the 512 px icon we already
-          # have to the 1024 px source the generator expects.
-          mkdir -p assets
+          # ImageMagick is NOT preinstalled on the runner, so install it first.
+          # It is a 20-second apt install and removes the whole class of
+          # "module not found" / "command not found" failures.
+          if ! command -v convert >/dev/null 2>&1 && ! command -v magick >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq imagemagick
+          fi
           if command -v magick >/dev/null 2>&1; then IM=magick; else IM=convert; fi
+          echo "using $IM"
+          mkdir -p assets
           "$IM" public/icon-512.png -resize 1024x1024 assets/icon-only.png
           "$IM" public/icon-512.png -resize 1600x1600 -background "#0a0b0f" -gravity center -extent 2732x2732 assets/splash.png
           ls -la assets
           npx --yes @capacitor/assets generate --android --assetPath assets
           echo "--- generated launcher icons ---"
-          ls -la android/app/src/main/res/mipmap-xxxhdpi || true
+          ls -la android/app/src/main/res/mipmap-xxxhdpi
 
       - name: Point Gradle at the SDK
         run: echo "sdk.dir=$ANDROID_HOME" > android/local.properties
