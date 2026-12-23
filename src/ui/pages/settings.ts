@@ -265,6 +265,16 @@ export function createSettingsPage(ctx: PageContext): PageInstance {
           checkButton.disabled = false;
         });
 
+        // The APK is published by the Android workflow to the latest release.
+        const apkUrl = 'https://github.com/process-killed/omniplayer/releases/latest/download/omniplay.apk';
+        const apkButton = el('a', {
+          class: 'btn btn--sm',
+          href: apkUrl,
+          target: '_blank',
+          rel: 'noopener noreferrer',
+        });
+        apkButton.innerHTML = `${icon('download', 15)} Download APK`;
+
         const installButton = el('button', {
           class: 'btn btn--primary btn--sm',
           html: `${icon('download', 15)} ${standalone ? 'Open as app' : 'Install OmniPlay'}`,
@@ -308,7 +318,16 @@ export function createSettingsPage(ctx: PageContext): PageInstance {
             el('div', { class: 'install-status' }, [
               stateChip,
             ]),
-            settingRow('Install', standalone ? 'Already installed on this device.' : 'Adds OmniPlay to your home screen or app menu.', installButton),
+            settingRow(
+              'Install as an app',
+              standalone ? 'Already installed on this device.' : 'Adds OmniPlay to your home screen or app menu.',
+              el('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } }, [installButton, apkButton]),
+            ),
+            settingRow(
+              'Android APK',
+              'A native build: opens video files from your gallery, works offline, no browser chrome.',
+              el('span', { class: 'chip', text: 'Built by GitHub Actions' }),
+            ),
             settingRow('Offline mode', 'The app shell and all code are cached after the first visit.', el('span', { class: 'chip chip--ok', text: navigator.onLine ? 'Online · cached' : 'Offline · cached' })),
             settingRow('Persistent storage', 'Ask the browser not to evict your history and settings.', persistButton),
             el('div', { class: 'install-check' }, [
