@@ -14,11 +14,18 @@ PERMISSIONS = """    <uses-permission android:name="android.permission.INTERNET"
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 """
 
-ACTIVITY_ATTRS = (
-    'android:supportsPictureInPicture="true" '
-    'android:resizeableActivity="true" '
-    'android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|density" '
-)
+# Capacitor already writes android:configChanges on its activity. Adding a second
+# copy is a hard XML error ("Attribute configChanges ... was already specified"),
+# which is exactly how the build broke. So merge into the existing value instead.
+REQUIRED_CONFIG = [
+    "orientation",
+    "screenSize",
+    "smallestScreenSize",
+    "screenLayout",
+    "keyboardHidden",
+    "uiMode",
+    "density",
+]
 
 
 def main() -> int:
@@ -41,13 +48,39 @@ def main() -> int:
 def add_activity_attrs(xml: str) -> str:
     """Picture-in-picture, and stop rotation from recreating the activity.
 
-    Without configChanges, rotating the phone recreates MainActivity and the
-    WebView's video dies mid-playback. Without supportsPictureInPicture the
+    Without configChanges the activity is recreated on rotation and the WebView's
+    video dies mid-playback. Without supportsPictureInPicture the
     enterPictureInPictureMode() call throws.
     """
-    if 'supportsPictureInPicture' in xml:
+    import re
+
+    match = re.search(r"<activity\b[^>]*>", xml)
+    if not match:
+        print("no <activity> tag — skipping activity attributes")
         return xml
-    return xml.replace("<activity", "<activity " + ACTIVITY_ATTRS, 1)
+
+    tag = match.group(0)
+    original = tag
+
+    # 1) merge configChanges rather than adding a second attribute
+    config_match = re.search(r'android:configChanges="([^"]*)"', tag)
+    if config_match:
+        flags = [flag.strip() for flag in config_match.group(1).split("|") if flag.strip()]
+        for flag in REQUIRED_CONFIG:
+            if flag not in flags:
+                flags.append(flag)
+        tag = tag[: config_match.start()] + f'android:configChanges="{"|".join(flags)}"' + tag[config_match.end():]
+    else:
+        tag = tag[:-1] + f' android:configChanges="{"|".join(REQUIRED_CONFIG)}">'
+
+    # 2) the two attributes Capacitor does not set
+    for attr in ('android:supportsPictureInPicture="true"', 'android:resizeableActivity="true"'):
+        if attr.split("=")[0] not in tag:
+            tag = tag[:-1] + " " + attr + ">"
+
+    if tag == original:
+        return xml
+    return xml[: match.start()] + tag + xml[match.end():]
 
 
 VIEW_FILTERS = """

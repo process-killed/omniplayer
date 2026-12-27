@@ -70,7 +70,13 @@ jobs:
           head -5 "$DEST/MainActivity.java"
 
       - name: Patch the Android manifest
-        run: python3 .github/scripts/patch-manifest.py android/app/src/main/AndroidManifest.xml
+        run: |
+          python3 .github/scripts/patch-manifest.py android/app/src/main/AndroidManifest.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          ET.parse('android/app/src/main/AndroidManifest.xml')
+          print('AndroidManifest.xml is well-formed')
+          PY
 
       - name: Set the app icon
         run: |
