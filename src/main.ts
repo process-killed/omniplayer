@@ -111,6 +111,9 @@ async function bootstrap(): Promise<void> {
   // Pointer-following card glow: one delegated listener, pointer devices only.
   void import('./ui/glow').then((mod) => mod.installHoverGlow());
 
+  // Installed Android build: tell the user when a newer APK has been published.
+  void import('./app/updateNotice').then((mod) => mod.checkForNewApk());
+
   // One quiet reminder after the banner has been snoozed. Never in an embed.
   void import('./app/socialNudge').then((nudge) =>
     nudge.maybeShowJoinToast(window.location.hash.startsWith('#/embed')),

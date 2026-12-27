@@ -1,6 +1,6 @@
-# Cloudflare Pages SPA fallback.
-# The app routes with the URL hash (#/embed, #/player…), so only unknown
-# paths need to fall back to index.html — assets and the manifest are real
-# files and are served directly.
 /index.html  /index.html  200
+
+# The APK must never be answered by the SPA fallback. When the build output has no
+# copy, send the browser to the GitHub release asset — real APK bytes every time.
+/omniplay.apk  https://github.com/process-killed/omniplayer/releases/latest/download/omniplay.apk  302
 /*           /index.html  200

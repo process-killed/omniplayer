@@ -266,9 +266,10 @@ export function createSettingsPage(ctx: PageContext): PageInstance {
         });
 
         // The APK is published by the Android workflow to the latest release.
-        // Served by Cloudflare Pages from the build output (scripts/fetch-apk.mjs).
-        // Falls back to the GitHub release if a deploy ran without the APK.
-        const apkUrl = new URL('omniplay.apk', window.location.href).href;
+        // Straight to the release asset: it is always the real APK, never an HTML
+        // fallback page — which is what made Android report "problem parsing the
+        // package". The local /omniplay.apk copy still exists for the CDN.
+        const apkUrl = 'https://github.com/process-killed/omniplayer/releases/latest/download/omniplay.apk';
         const apkButton = el('a', {
           class: 'btn btn--sm',
           href: apkUrl,

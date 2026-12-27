@@ -2746,3 +2746,37 @@ html[data-profile='low'] .player__media {
   /* Cheap, flat surface on weak devices. */
   background: #000;
 }
+
+/* ============================================================================
+   Fullscreen inside the Android shell
+
+   The WebView has no Fullscreen API for arbitrary elements, so `requestFullscreen`
+   rejects and the button appears dead in the APK. The player is expanded to the
+   whole window with CSS instead — which is what fullscreen looks like there.
+   ========================================================================= */
+
+.player.is-app-fullscreen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  border-radius: 0;
+  z-index: 9999;
+  background: #000;
+}
+
+.player.is-app-fullscreen .player__media {
+  border-radius: 0;
+}
+
+body.is-app-fullscreen {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body.is-app-fullscreen .topbar,
+body.is-app-fullscreen .mobile-tabbar {
+  display: none !important;
+}

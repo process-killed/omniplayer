@@ -1239,6 +1239,12 @@ class PlayerPage implements PageInstance, PlayerApi {
 
   /** Close sheets and popovers first, so Escape never exits the video by accident. */
   private closeTransient(): boolean {
+    if (this.el.classList.contains('is-app-fullscreen')) {
+      this.el.classList.remove('is-app-fullscreen');
+      document.body.classList.remove('is-app-fullscreen');
+      this.releaseOrientation();
+      return true;
+    }
     const transient = this.el.querySelectorAll('.sheet, .sheet-scrim, .p-pop');
     if (this.shortcutsNode) {
       this.shortcutsNode.remove();
@@ -2450,12 +2456,28 @@ class PlayerPage implements PageInstance, PlayerApi {
 
   private fullscreenPending = false;
 
+  /** True when running inside the Capacitor Android shell. */
+  private isNativeApp(): boolean {
+    const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+    return !!(cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform());
+  }
+
   private async toggleFullscreen(): Promise<void> {
     // A double click used to fire two requests; the second rejects and leaves
     // the orientation lock half-applied.
     if (this.fullscreenPending) return;
     this.fullscreenPending = true;
     try {
+      // A WebView has no Fullscreen API for arbitrary elements — requestFullscreen
+      // rejects and the button did nothing in the APK. Expand the player to the
+      // whole window with CSS instead; that is what fullscreen looks like there.
+      if (this.isNativeApp()) {
+        const on = this.el.classList.toggle('is-app-fullscreen');
+        document.body.classList.toggle('is-app-fullscreen', on);
+        if (on) await this.lockLandscape();
+        else this.releaseOrientation();
+        return;
+      }
       if (document.fullscreenElement) {
         await document.exitFullscreen();
       } else {

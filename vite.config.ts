@@ -141,6 +141,10 @@ self.addEventListener('fetch', (event) => {
 }
 
 export default defineConfig({
+  define: {
+    // Used by the APK update notice: a release published after this build is new.
+    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+  },
   // Absolute base: SPA deep links (/#/embed) and Cloudflare Pages sub-paths
   // resolve assets correctly, and a relative './' base breaks them.
   base: '/',
