@@ -14,6 +14,13 @@ PERMISSIONS = """    <uses-permission android:name="android.permission.INTERNET"
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 """
 
+ACTIVITY_ATTRS = (
+    'android:supportsPictureInPicture="true" '
+    'android:resizeableActivity="true" '
+    'android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|density" '
+)
+
+
 def main() -> int:
     path = Path(sys.argv[1])
     xml = path.read_text()
@@ -25,9 +32,22 @@ def main() -> int:
         return 1
     xml = xml.replace("<application", PERMISSIONS + "    <application", 1)
     xml = add_intent_filters(xml)
+    xml = add_activity_attrs(xml)
     path.write_text(xml)
     print("manifest patched")
     return 0
+
+
+def add_activity_attrs(xml: str) -> str:
+    """Picture-in-picture, and stop rotation from recreating the activity.
+
+    Without configChanges, rotating the phone recreates MainActivity and the
+    WebView's video dies mid-playback. Without supportsPictureInPicture the
+    enterPictureInPictureMode() call throws.
+    """
+    if 'supportsPictureInPicture' in xml:
+        return xml
+    return xml.replace("<activity", "<activity " + ACTIVITY_ATTRS, 1)
 
 
 VIEW_FILTERS = """

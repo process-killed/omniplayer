@@ -60,6 +60,15 @@ jobs:
           if [ ! -d android ]; then npx cap add android; fi
           npx cap sync android
 
+      - name: Install the custom MainActivity
+        run: |
+          # Package id is app.omniplay.player, so this is where Capacitor put its
+          # own activity. Replacing it enables PiP, autoplay and background audio.
+          DEST=android/app/src/main/java/app/omniplay/player
+          mkdir -p "$DEST"
+          cp .github/android/MainActivity.java "$DEST/MainActivity.java"
+          head -5 "$DEST/MainActivity.java"
+
       - name: Patch the Android manifest
         run: python3 .github/scripts/patch-manifest.py android/app/src/main/AndroidManifest.xml
 
