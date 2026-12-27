@@ -2780,3 +2780,22 @@ body.is-app-fullscreen .topbar,
 body.is-app-fullscreen .mobile-tabbar {
   display: none !important;
 }
+
+/* ============================================================================
+   Overlays above the native-fullscreen player
+
+   In the Android shell fullscreen is a CSS state, and the player is promoted to
+   z-index 9999. Popovers (speed, subtitles, quality) and toasts mount on <body>
+   at z-index ~45 — so they opened *behind* the player and looked dead. Any
+   overlay must sit above it while that state is on.
+   ========================================================================= */
+
+body.is-app-fullscreen .popover,
+body.is-app-fullscreen .toast,
+body.is-app-fullscreen .toasts,
+body.is-app-fullscreen .modal-backdrop,
+body.is-app-fullscreen .sheet,
+body.is-app-fullscreen .sheet-backdrop,
+body.is-app-fullscreen .modal {
+  z-index: 10000 !important;
+}
