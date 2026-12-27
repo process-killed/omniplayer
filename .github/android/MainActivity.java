@@ -36,7 +36,7 @@ public class MainActivity extends BridgeActivity {
 
     private boolean supportsPip() {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-            && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
+            && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
     }
 
     private void enterPipParams() {

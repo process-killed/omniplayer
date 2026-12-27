@@ -7,8 +7,7 @@ Idempotent: running it twice changes nothing.
 import sys
 from pathlib import Path
 
-PERMISSIONS = """    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+PERMISSIONS = """    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -38,6 +37,8 @@ def main() -> int:
         print("no <application> tag — nothing to patch")
         return 1
     xml = xml.replace("<application", PERMISSIONS + "    <application", 1)
+    if 'android.permission.INTERNET' not in xml:
+        xml = xml.replace("<application", '    <uses-permission android:name="android.permission.INTERNET" />\n    <application', 1)
     xml = add_intent_filters(xml)
     xml = add_activity_attrs(xml)
     path.write_text(xml)
