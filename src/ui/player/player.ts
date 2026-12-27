@@ -3105,6 +3105,10 @@ class PlayerPage implements PageInstance, PlayerApi {
     document.removeEventListener('fullscreenchange', this.onFullscreenChange);
     document.removeEventListener('webkitfullscreenchange', this.onFullscreenChange);
     document.body.classList.remove('is-playing');
+    // The native fullscreen state lives on <body>; leaving it behind froze the
+    // page scroll for every screen visited afterwards.
+    document.body.classList.remove('is-app-fullscreen');
+    this.el.classList.remove('is-app-fullscreen');
     this.el.remove();
   }
 }

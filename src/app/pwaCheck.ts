@@ -16,6 +16,7 @@ const MIME_OK = 'application/manifest+json';
 
 export async function runPwaCheck(): Promise<CheckLine[]> {
   const lines: CheckLine[] = [];
+  const { isNativeApp } = await import('./native');
 
   const secure = window.isSecureContext || location.hostname === 'localhost';
   lines.push({
@@ -115,6 +116,15 @@ export async function runPwaCheck(): Promise<CheckLine[]> {
     swLine = { label: 'Service worker support', ok: false, detail: 'This browser has no service workers' };
   }
   lines.push(swLine);
+
+  if (isNativeApp()) {
+    lines.push({
+      label: 'Running as the Android app',
+      ok: true,
+      detail: 'The APK bundles its own files — a service worker and an install prompt are not used here.',
+    });
+    return lines;
+  }
 
   const standalone = window.matchMedia('(display-mode: standalone)').matches;
   const { installPromptAvailable, detectInstalledApp } = await import('./installPrompt');

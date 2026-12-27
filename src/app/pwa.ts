@@ -77,21 +77,28 @@ class PwaManager extends Emitter<PwaEvents> {
     window.addEventListener('online', () => this.emit('offline', { offline: false }));
     window.addEventListener('offline', () => this.emit('offline', { offline: true }));
 
-    if ('serviceWorker' in navigator && import.meta.env.PROD) {
-      // The app may boot after the load event (IndexedDB is awaited first), so
-      // register immediately when the document is already complete.
-      if (document.readyState === 'complete') {
-        void this.registerServiceWorker();
-      } else {
-        window.addEventListener('load', () => void this.registerServiceWorker(), { once: true });
-      }
-    }
+    // The Android shell loads the bundle from its own origin; a service worker
+    // there adds nothing and fails to register, which surfaced as an "offline
+    // mode is off" warning inside the app.
+    void import('./native').then(({ isNativeApp }) => {
+      if (isNativeApp()) return;
+      this.registerWhenReady();
+    });
+
   }
 
   private setState(state: PwaState): void {
     if (this.stateValue === state) return;
     this.stateValue = state;
     this.emit('state', { state });
+  }
+
+  private registerWhenReady(): void {
+    if (document.readyState === 'complete') {
+      void this.registerServiceWorker();
+    } else {
+      window.addEventListener('load', () => void this.registerServiceWorker(), { once: true });
+    }
   }
 
   private async registerServiceWorker(): Promise<void> {

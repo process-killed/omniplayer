@@ -103,6 +103,9 @@ async function bootstrap(): Promise<void> {
   // loud once, instead of leaving a dead Install button.
   void import('./app/pwa').then(async ({ pwa }) => {
     await new Promise((resolve) => window.setTimeout(resolve, 2500));
+    const { isNativeApp } = await import('./app/native');
+    // The APK ships its own assets; there is no worker to register.
+    if (isNativeApp()) return;
     if (!pwa.registrationFailure) return;
     const { toast } = await import('./ui/dom');
     toast('Offline mode is off: the service worker failed to register. Settings → App & install → Repair worker.', 'warn', 9000);
