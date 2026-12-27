@@ -63,24 +63,78 @@ jobs:
       - name: Patch the Android manifest
         run: python3 .github/scripts/patch-manifest.py android/app/src/main/AndroidManifest.xml
 
-      - name: Generate the launcher icon and splash
+      - name: Set the app icon
         run: |
-          # ImageMagick is NOT preinstalled on the runner, so install it first.
-          # It is a 20-second apt install and removes the whole class of
-          # "module not found" / "command not found" failures.
+          # Written directly with ImageMagick instead of @capacitor/assets: that
+          # tool's flags changed between versions and it silently left Capacitor's
+          # default launcher icon in place. This writes every density and the
+          # adaptive icon by hand, so the result is deterministic.
           if ! command -v convert >/dev/null 2>&1 && ! command -v magick >/dev/null 2>&1; then
             sudo apt-get update -qq
             sudo apt-get install -y -qq imagemagick
           fi
           if command -v magick >/dev/null 2>&1; then IM=magick; else IM=convert; fi
           echo "using $IM"
-          mkdir -p assets
-          "$IM" public/icon-512.png -resize 1024x1024 assets/icon-only.png
-          "$IM" public/icon-512.png -resize 1600x1600 -background "#0a0b0f" -gravity center -extent 2732x2732 assets/splash.png
-          ls -la assets
-          npx --yes @capacitor/assets generate --android --assetPath assets
-          echo "--- generated launcher icons ---"
-          ls -la android/app/src/main/res/mipmap-xxxhdpi
+
+          RES=android/app/src/main/res
+          SRC=public/icon-512.png
+
+          # Capacitor ships a vector foreground that wins over any PNG we add.
+          rm -f "$RES"/drawable*/ic_launcher_foreground.xml
+          rm -f "$RES"/mipmap-anydpi-v26/*.xml
+
+          # Square launcher icons.
+          for entry in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            d="${entry%%:*}"; size="${entry##*:}"
+            mkdir -p "$RES/mipmap-$d"
+            "$IM" "$SRC" -resize "${size}x${size}" "$RES/mipmap-$d/ic_launcher.png"
+            "$IM" "$SRC" -resize "${size}x${size}" \( +clone -alpha extract \) \
+              -alpha off -compose CopyOpacity -composite \
+              -background none -gravity center -extent "${size}x${size}" \
+              "$RES/mipmap-$d/ic_launcher_round.png"
+          done
+
+          # Adaptive foreground: 108 dp canvas, artwork inside the safe 66 %.
+          for entry in mdpi:108 hdpi:162 xhdpi:216 xxhdpi:324 xxxhdpi:432; do
+            d="${entry%%:*}"; size="${entry##*:}"
+            inner=$(( size * 66 / 100 ))
+            mkdir -p "$RES/mipmap-$d"
+            "$IM" "$SRC" -resize "${inner}x${inner}" -background none \
+              -gravity center -extent "${size}x${size}" \
+              "$RES/mipmap-$d/ic_launcher_foreground.png"
+          done
+
+          mkdir -p "$RES/values"
+          cat > "$RES/values/ic_launcher_background.xml" <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_launcher_background">#6D5EFC</color>
+          </resources>
+          XML
+
+          mkdir -p "$RES/mipmap-anydpi-v26"
+          for name in ic_launcher ic_launcher_round; do
+            cat > "$RES/mipmap-anydpi-v26/$name.xml" <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background" />
+              <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+          </adaptive-icon>
+          XML
+          done
+
+          echo "--- icons written ---"
+          ls -la "$RES/mipmap-xxxhdpi"
+          "$IM" identify "$RES/mipmap-xxxhdpi/ic_launcher.png"
+
+          # Prove the launcher icon is our artwork, not Capacitor's default: the
+          # mean colour of the generated icon must match the source. Fails the
+          # build loudly instead of shipping the wrong logo again.
+          SRC_MEAN=$("$IM" "$SRC" -format "%[fx:mean]" info:)
+          OUT_MEAN=$("$IM" "$RES/mipmap-xxxhdpi/ic_launcher.png" -format "%[fx:mean]" info:)
+          echo "source mean=$SRC_MEAN  icon mean=$OUT_MEAN"
+          awk -v a="$SRC_MEAN" -v b="$OUT_MEAN" 'BEGIN { d = a - b; if (d < 0) d = -d; if (d > 0.05) exit 1 }' \
+            || { echo "ERROR: the launcher icon does not match the source artwork"; exit 1; }
 
       - name: Point Gradle at the SDK
         run: echo "sdk.dir=$ANDROID_HOME" > android/local.properties
