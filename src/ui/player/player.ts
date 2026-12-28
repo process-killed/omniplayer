@@ -1242,6 +1242,10 @@ class PlayerPage implements PageInstance, PlayerApi {
     if (this.el.classList.contains('is-app-fullscreen')) {
       this.el.classList.remove('is-app-fullscreen');
       document.body.classList.remove('is-app-fullscreen');
+      void import('../../app/nativeBridge').then((bridge) => {
+        bridge.setImmersive(false);
+        bridge.lockLandscape(false);
+      });
       this.releaseOrientation();
       return true;
     }
@@ -2474,8 +2478,14 @@ class PlayerPage implements PageInstance, PlayerApi {
       if (this.isNativeApp()) {
         const on = this.el.classList.toggle('is-app-fullscreen');
         document.body.classList.toggle('is-app-fullscreen', on);
-        if (on) await this.lockLandscape();
-        else this.releaseOrientation();
+        const { setImmersive, lockLandscape } = await import('../../app/nativeBridge');
+        // Hide the status and navigation bars, and rotate — a WebView cannot do
+        // either from CSS, which is why the three Android buttons stayed visible.
+        // The shell handles rotation too: the browser Screen Orientation API
+        // rejects inside a WebView, and its rejection surfaced as a false
+        // "fullscreen was blocked" toast.
+        setImmersive(on);
+        lockLandscape(on);
         return;
       }
       if (document.fullscreenElement) {
